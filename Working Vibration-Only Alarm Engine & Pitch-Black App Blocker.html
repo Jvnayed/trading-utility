@@ -1,0 +1,4254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Trading Utility</title>
+  <style>
+    /* ======================================================================
+       Design Tokens & Global Reset (Zero External Dependencies)
+       ====================================================================== */
+    :root {
+      --bg: #0d0914;
+      --surface: #151022;
+      --surface-2: #1c152e;
+      --surface-3: #241b3b;
+      --border: rgba(167, 139, 250, 0.16);
+      --text: #f5f3ff;
+      --muted: #9ca3af;
+      --violet: #7c3aed;
+      --violet-bright: #8b5cf6;
+      --green: #22c55e;
+      --emerald: #10b981;
+      --teal: #14b8a6;
+      --red: #ef4444;
+      --radius: 16px;
+      --radius-sm: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      overflow: hidden;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100dvh;
+      max-width: 720px;
+      margin: 0 auto;
+      background: radial-gradient(circle at 50% -10%, rgba(124, 58, 237, 0.18), transparent 55%), var(--bg);
+      overflow: hidden;
+    }
+
+    /* ======================================================================
+       Top Tab Bar
+       ====================================================================== */
+    .tab-bar {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 2px;
+      padding: 8px 6px 6px;
+      background: rgba(13, 9, 20, 0.92);
+      border-bottom: 1px solid var(--border);
+      z-index: 20;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 8px 2px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--violet), var(--violet-bright));
+      color: #ffffff;
+      box-shadow: 0 4px 16px rgba(124, 58, 237, 0.42);
+    }
+
+    /* ======================================================================
+       Isolated Tab Panels inside <main>
+       ====================================================================== */
+    .panels {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .panel {
+      display: none;
+      width: 100%;
+      height: 100%;
+      overflow-y: auto;
+      padding: 10px 12px 14px;
+    }
+
+    .panel.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    #panel-calendar.active {
+      overflow: hidden;
+      gap: 7px;
+      padding: 8px 10px 10px;
+    }
+
+    /* ======================================================================
+       Calendar Tab Styles (Strict 100dvh Budget)
+       ====================================================================== */
+    .cal-header {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cal-month-title {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .cal-month-title span {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .cal-nav-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cal-summary-card {
+      flex-shrink: 0;
+      background: linear-gradient(145deg, rgba(16, 185, 129, 0.12), rgba(21, 16, 34, 0.96) 58%);
+      border: 1px solid rgba(16, 185, 129, 0.22);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .cal-summary-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .cal-total-block {
+      flex-shrink: 0;
+      min-width: 78px;
+    }
+
+    .label {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .cal-total-val {
+      font-size: 28px;
+      font-weight: 900;
+      line-height: 1.05;
+      color: var(--green);
+      margin-top: 2px;
+    }
+
+    .cal-total-val.neg { color: var(--red); }
+    .cal-total-val.zero { color: #e5e7eb; }
+
+    .cal-curve-box {
+      flex: 1;
+      min-width: 0;
+      height: 54px;
+      border-radius: 12px;
+      background: rgba(13, 9, 20, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+      padding: 4px 6px;
+      display: flex;
+      align-items: center;
+    }
+
+    .cal-curve-box svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .goal-ring-btn {
+      flex-shrink: 0;
+      width: 72px;
+      height: 72px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      position: relative;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .goal-ring-btn svg {
+      width: 72px;
+      height: 72px;
+      transform: rotate(-90deg);
+    }
+
+    .goal-ring-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.1;
+      pointer-events: none;
+    }
+
+    .goal-ring-pct {
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--text);
+    }
+
+    .goal-ring-sub {
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .cal-metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .cal-metric-box {
+      background: rgba(13, 9, 20, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 11px;
+      padding: 6px 8px;
+      min-width: 0;
+    }
+
+    .cal-metric-val {
+      font-size: 13px;
+      font-weight: 800;
+      margin-top: 2px;
+      color: var(--text);
+    }
+
+    .cal-weekends-row {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 2px;
+    }
+
+    /* Animated 3s Rules Ticker Box */
+    .rules-ticker-btn {
+      flex: 1;
+      min-width: 0;
+      height: 32px;
+      position: relative;
+      overflow: hidden;
+      border-radius: 11px;
+      border: 1px solid rgba(167, 139, 250, 0.26);
+      background: linear-gradient(90deg, rgba(21, 16, 34, 0.96), rgba(32, 23, 54, 0.92));
+      color: var(--text);
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .rules-ticker-text {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 11px;
+      font-weight: 700;
+      color: #ede9fe;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .rules-ticker-text.is-swapping {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+
+    .rules-ticker-badge {
+      flex-shrink: 0;
+      font-size: 9px;
+      font-weight: 800;
+      color: var(--teal);
+      background: rgba(20, 184, 166, 0.14);
+      border: 1px solid rgba(20, 184, 166, 0.32);
+      border-radius: 999px;
+      padding: 1px 6px;
+    }
+
+    .rules-ticker-progress {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 2px;
+      width: 100%;
+      transform-origin: left center;
+      transform: scaleX(0);
+      background: linear-gradient(90deg, var(--violet-bright), var(--teal));
+    }
+
+    .rules-ticker-progress.animating {
+      animation: rulesProgress3s 3s linear forwards;
+    }
+
+    @keyframes rulesProgress3s {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
+    }
+
+    .switch {
+      flex-shrink: 0;
+      width: 46px;
+      height: 26px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      position: relative;
+      cursor: pointer;
+      padding: 0;
+      transition: background 0.18s ease;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #ffffff;
+      transition: transform 0.18s ease;
+    }
+
+    .switch[aria-checked="true"] {
+      background: var(--emerald);
+      border-color: var(--emerald);
+    }
+
+    .switch[aria-checked="true"]::after {
+      transform: translateX(20px);
+    }
+
+    .cal-dow {
+      flex-shrink: 0;
+      display: grid;
+      gap: 4px;
+      text-align: center;
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+    }
+
+    .cal-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      gap: 4px;
+      grid-template-rows: repeat(var(--rows, 5), minmax(0, 1fr));
+    }
+
+    .day-tile {
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: var(--surface);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      padding: 2px;
+      cursor: pointer;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .day-tile.empty {
+      background: transparent;
+      border-color: transparent;
+      cursor: default;
+      pointer-events: none;
+    }
+
+    .day-tile.win {
+      background: linear-gradient(160deg, #16a34a 0%, #059669 100%);
+      border-color: #86efac;
+      box-shadow: 0 0 0 1px rgba(134, 239, 172, 0.35), 0 6px 18px rgba(16, 185, 129, 0.36);
+      color: #f0fdf4;
+    }
+
+    .day-tile.loss {
+      background: linear-gradient(160deg, #dc2626 0%, #991b1b 100%);
+      border-color: #fca5a5;
+      box-shadow: 0 0 0 1px rgba(252, 165, 165, 0.32), 0 6px 18px rgba(220, 38, 38, 0.38);
+      color: #fef2f2;
+    }
+
+    .day-num {
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .day-r {
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.05;
+    }
+
+    .day-count {
+      font-size: 8px;
+      opacity: 0.9;
+      line-height: 1;
+    }
+
+    /* ======================================================================
+       Shared Cards, Inputs, Buttons & Controls
+       ====================================================================== */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      margin-top: 6px;
+    }
+
+    .input {
+      width: 100%;
+      min-width: 0;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .input-bare {
+      width: 100%;
+      min-width: 0;
+      background: transparent;
+      border: 0;
+      color: var(--text);
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1;
+      padding: 0;
+      outline: none;
+    }
+
+    .lot-result-card {
+      background: linear-gradient(135deg, #6366f1, #3b82f6 52%, #14b8a6);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 12px;
+      color: #ffffff;
+    }
+
+    .lot-result-val {
+      font-size: 44px;
+      font-weight: 900;
+      line-height: 1.05;
+      margin-top: 12px;
+    }
+
+    .lot-meta {
+      font-size: 12px;
+      opacity: 0.9;
+      margin-top: 8px;
+      font-weight: 600;
+    }
+
+    .btn {
+      width: 100%;
+      border: 0;
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      color: var(--text);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--violet), var(--violet-bright));
+      border-color: transparent;
+      color: #ffffff;
+    }
+
+    .btn-sm {
+      width: auto;
+      padding: 7px 12px;
+      font-size: 12px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .seg-group {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .seg-btn {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: linear-gradient(135deg, var(--violet), var(--violet-bright));
+      color: #ffffff;
+      border-color: transparent;
+    }
+
+    .days-row {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .day-pill {
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .day-pill.active {
+      background: var(--emerald);
+      border-color: var(--emerald);
+      color: #052e16;
+    }
+
+    .alarm-preview-list {
+      max-height: 150px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 6px;
+      font-size: 13px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .list-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 11px 12px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .pill-tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(139, 92, 246, 0.16);
+      color: #ddd6fe;
+      margin-right: 4px;
+      margin-top: 4px;
+    }
+
+    .cmp-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .cmp-kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      min-width: 0;
+    }
+
+    .cmp-kpi-val {
+      font-size: 20px;
+      font-weight: 900;
+      margin-top: 4px;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+
+    .cmp-table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 10px;
+      overflow-x: auto;
+    }
+
+    .cmp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cmp-table th {
+      text-align: left;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      padding: 6px 6px 8px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .cmp-table th:not(:first-child),
+    .cmp-table td:not(:first-child) {
+      text-align: right;
+    }
+
+    .cmp-table td {
+      padding: 8px 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .cmp-table tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .neg-check-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.32);
+      border-radius: 10px;
+      padding: 6px 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .neg-check-wrap input {
+      accent-color: var(--red);
+      width: 15px;
+      height: 15px;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .rule-edit-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .tick-row {
+      display: flex;
+      gap: 8px;
+      margin: 10px 0;
+    }
+
+    /* ======================================================================
+       Research Tab Styles
+       ====================================================================== */
+    .res-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .res-tool-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .res-tool-btn.active {
+      background: linear-gradient(135deg, var(--violet), var(--violet-bright));
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .res-actions-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .res-action-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 11px 12px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .res-search-wrap {
+      position: relative;
+      margin-bottom: 10px;
+    }
+
+    .res-search-input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px 10px 34px;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .res-search-icon {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 13px;
+      opacity: 0.75;
+      pointer-events: none;
+    }
+
+    .res-pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+      scrollbar-width: none;
+    }
+
+    .res-pills::-webkit-scrollbar {
+      display: none;
+    }
+
+    .res-pill {
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .res-pill.active {
+      background: linear-gradient(135deg, var(--violet), var(--violet-bright));
+      color: #fff;
+      border-color: transparent;
+    }
+
+    .res-group {
+      margin-bottom: 16px;
+    }
+
+    .res-group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .res-group-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .res-group-bar {
+      width: 3px;
+      height: 15px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, var(--violet-bright), var(--teal));
+    }
+
+    .res-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px 8px;
+    }
+
+    @media (max-width: 420px) {
+      .res-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .res-site-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 4px;
+      border-radius: 14px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text);
+      text-decoration: none;
+      cursor: pointer;
+      min-width: 0;
+    }
+
+    .res-site-card.edit-mode {
+      border-color: rgba(167, 139, 250, 0.28);
+      background: rgba(21, 16, 34, 0.78);
+    }
+
+    .res-logo-box {
+      width: 54px;
+      height: 54px;
+      border-radius: 15px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+      font-size: 18px;
+      font-weight: 900;
+      color: #fff;
+      letter-spacing: -0.02em;
+    }
+
+    .res-logo-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .res-site-name {
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      line-height: 1.2;
+      color: #e5e7eb;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+
+    .res-edit-actions {
+      display: flex;
+      gap: 4px;
+      margin-top: 2px;
+    }
+
+    .res-mini-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-3);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 2px 5px;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .res-mini-btn.del {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+
+    /* ======================================================================
+       Plan Tab Styles (5s Motivation Bar + 5 Checklists)
+       ====================================================================== */
+    .plan-mot-card {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.2), rgba(21, 16, 34, 0.96) 62%, rgba(20, 184, 166, 0.14));
+      border: 1px solid rgba(167, 139, 250, 0.3);
+      border-radius: var(--radius);
+      padding: 12px 14px 15px;
+      margin-bottom: 12px;
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      color: var(--text);
+    }
+
+    .plan-mot-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .plan-mot-badge {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--teal);
+      background: rgba(20, 184, 166, 0.14);
+      border: 1px solid rgba(20, 184, 166, 0.32);
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+
+    .plan-mot-text {
+      font-size: 14px;
+      font-weight: 800;
+      line-height: 1.35;
+      color: #f5f3ff;
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      transition: opacity 0.24s ease, transform 0.24s ease;
+    }
+
+    .plan-mot-text.is-swapping {
+      opacity: 0;
+      transform: translateY(-7px);
+    }
+
+    .plan-mot-progress {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 3px;
+      width: 100%;
+      transform-origin: left center;
+      transform: scaleX(0);
+      background: linear-gradient(90deg, var(--violet-bright), var(--emerald), var(--teal));
+    }
+
+    .plan-mot-progress.animating {
+      animation: planMotProgress5s 5s linear forwards;
+    }
+
+    @keyframes planMotProgress5s {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
+    }
+
+    .plan-section-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 13px;
+      margin-bottom: 10px;
+    }
+
+    .plan-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .plan-section-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .plan-section-count {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .plan-check-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: var(--radius-sm);
+      padding: 9px 10px;
+      margin-bottom: 6px;
+    }
+
+    .plan-check-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .plan-check-label {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .plan-check-label input[type="checkbox"] {
+      accent-color: var(--emerald);
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .plan-check-label.done span {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    /* ======================================================================
+       Modals & Lightbox
+       ====================================================================== */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 3, 10, 0.78);
+      backdrop-filter: blur(6px);
+      z-index: 60;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 640px;
+      max-height: 86dvh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .media-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .media-thumb {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      cursor: pointer;
+    }
+
+    .media-thumb img,
+    .media-thumb video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .media-del {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 0;
+      background: rgba(0, 0, 0, 0.72);
+      color: #fff;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.94);
+      z-index: 80;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox img,
+    .lightbox video {
+      max-width: 100%;
+      max-height: 86dvh;
+      border-radius: 12px;
+    }
+
+    .lightbox-close {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(21, 16, 34, 0.85);
+      color: #fff;
+      font-size: 22px;
+      cursor: pointer;
+    }
+
+    /* ======================================================================
+       Vibration-Only Alarm Alert Overlay (No Audio / No Ringtone)
+       ====================================================================== */
+    .alarm-alert-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 95;
+      background: radial-gradient(circle at 50% 35%, rgba(124, 58, 237, 0.34), #090611 72%);
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .alarm-alert-overlay.open {
+      display: flex;
+    }
+
+    .alarm-alert-card {
+      width: 100%;
+      max-width: 380px;
+      background: rgba(21, 16, 34, 0.96);
+      border: 1px solid rgba(167, 139, 250, 0.45);
+      border-radius: 24px;
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .alarm-vib-ring {
+      width: 84px;
+      height: 84px;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--violet), var(--teal));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      font-weight: 900;
+      color: #fff;
+      animation: strongVibPulse 0.42s ease-in-out infinite alternate;
+    }
+
+    @keyframes strongVibPulse {
+      0% { transform: translateX(-5px) scale(0.96); box-shadow: 0 0 0 0 rgba(139, 92, 246, 0.65); }
+      100% { transform: translateX(5px) scale(1.06); box-shadow: 0 0 0 18px rgba(20, 184, 166, 0.0); }
+    }
+
+    /* ======================================================================
+       Pitch-Black (#000000) App Blocker Overlay
+       ====================================================================== */
+    .blackout-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #000000;
+      color: #ffffff;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      text-align: center;
+    }
+
+    .blackout-overlay.open {
+      display: flex;
+    }
+
+    .blackout-message {
+      max-width: 520px;
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.5;
+      color: #f5f5f5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .blackout-escape-btn {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      color: rgba(255, 255, 255, 0.45);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Tab Bar (Exact 7 tabs in order) -->
+    <nav class="tab-bar" role="tablist" aria-label="Trading utility tabs">
+      <button type="button" class="tab-btn active" data-tab="calendar">Calendar</button>
+      <button type="button" class="tab-btn" data-tab="lot">Lot</button>
+      <button type="button" class="tab-btn" data-tab="research">Research</button>
+      <button type="button" class="tab-btn" data-tab="plan">Plan</button>
+      <button type="button" class="tab-btn" data-tab="compounding">Compounding</button>
+      <button type="button" class="tab-btn" data-tab="alarm">Alarm</button>
+      <button type="button" class="tab-btn" data-tab="block">Block</button>
+    </nav>
+
+    <main class="panels">
+      <!-- 1. CALENDAR TAB -->
+      <section id="panel-calendar" class="panel active" aria-label="Calendar">
+        <div class="cal-header">
+          <button type="button" id="cal-prev" class="cal-nav-btn" aria-label="Previous month">&lsaquo;</button>
+          <div id="cal-month-title" class="cal-month-title">December <span>2026</span></div>
+          <button type="button" id="cal-next" class="cal-nav-btn" aria-label="Next month">&rsaquo;</button>
+        </div>
+
+        <div class="cal-summary-card">
+          <div class="cal-summary-top">
+            <div class="cal-total-block">
+              <div class="label">TOTAL</div>
+              <div id="cal-total" class="cal-total-val zero">0R</div>
+            </div>
+
+            <div class="cal-curve-box" aria-label="Equity curve">
+              <svg id="cal-curve-svg" viewBox="0 0 240 48" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="eqGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#22c55e" stop-opacity="0.35" />
+                    <stop offset="100%" stop-color="#22c55e" stop-opacity="0.0" />
+                  </linearGradient>
+                </defs>
+                <path id="cal-curve-area" fill="url(#eqGrad)" d="" />
+                <path id="cal-curve-line" fill="none" stroke="#22c55e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="" />
+              </svg>
+            </div>
+
+            <button type="button" id="goal-ring-btn" class="goal-ring-btn" aria-label="Edit monthly R target">
+              <svg viewBox="0 0 72 72">
+                <circle cx="36" cy="36" r="30" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="6" />
+                <circle id="goal-ring-arc" cx="36" cy="36" r="30" fill="none" stroke="#10b981" stroke-width="6" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="188.5" />
+              </svg>
+              <div class="goal-ring-label">
+                <span id="goal-ring-pct" class="goal-ring-pct">0%</span>
+                <span id="goal-ring-sub" class="goal-ring-sub">0/5R</span>
+              </div>
+            </button>
+          </div>
+
+          <div class="cal-metrics-strip">
+            <div class="cal-metric-box">
+              <div class="label">WIN RATE</div>
+              <div id="cal-winrate" class="cal-metric-val">0%</div>
+            </div>
+            <div class="cal-metric-box">
+              <div class="label">TRADES</div>
+              <div id="cal-trades-count" class="cal-metric-val">0</div>
+            </div>
+            <div class="cal-metric-box">
+              <div class="label">BEST DAY</div>
+              <div id="cal-best-day" class="cal-metric-val">0R</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="cal-weekends-row">
+          <button type="button" id="rules-ticker-btn" class="rules-ticker-btn" aria-label="Trading rules ticker, click to manage rules">
+            <span id="rules-ticker-text" class="rules-ticker-text">Pair = XAUUSD</span>
+            <span id="rules-ticker-badge" class="rules-ticker-badge">1/8</span>
+            <span id="rules-ticker-progress" class="rules-ticker-progress"></span>
+          </button>
+          <button type="button" id="cal-weekends-toggle" class="switch" aria-checked="false" aria-label="Toggle weekends"></button>
+        </div>
+
+        <div id="cal-dow" class="cal-dow"></div>
+        <div id="cal-grid" class="cal-grid"></div>
+      </section>
+
+      <!-- 2. LOT TAB -->
+      <section id="panel-lot" class="panel" aria-label="Lot">
+        <div class="grid-2" style="margin-bottom:10px;">
+          <div class="card" style="margin-bottom:0;">
+            <div class="label">RISK AMOUNT</div>
+            <div class="input-wrap">
+              <input id="lot-risk" type="number" step="any" min="0" placeholder="0" class="input-bare" />
+            </div>
+          </div>
+          <div class="card" style="margin-bottom:0;">
+            <div class="label">STOP LOSS (PIPS)</div>
+            <div class="input-wrap">
+              <input id="lot-sl" type="number" step="any" min="0" placeholder="0" class="input-bare" />
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:10px;">
+          <div class="label">PIP VALUE (PER 1.00 LOT)</div>
+          <div class="input-wrap">
+            <input id="lot-pip-val" type="number" step="any" min="0.01" placeholder="10" class="input-bare" />
+          </div>
+        </div>
+
+        <div class="lot-result-card">
+          <div class="label" style="color:rgba(255,255,255,0.85);">RESULTS (LOTS)</div>
+          <div id="lot-result" class="lot-result-val">0.00</div>
+          <div id="lot-meta" class="lot-meta">Risk &divide; (SL &times; Pip Value)</div>
+        </div>
+
+        <button type="button" id="lot-clear" class="btn">Clear</button>
+      </section>
+
+      <!-- 3. RESEARCH TAB -->
+      <section id="panel-research" class="panel" aria-label="Research">
+        <div class="res-toolbar">
+          <button type="button" id="res-edit-toggle" class="res-tool-btn">Edit Mode</button>
+          <button type="button" id="res-export-btn" class="res-tool-btn">Export</button>
+          <label class="res-tool-btn" style="margin:0;">
+            Import
+            <input id="res-import-input" type="file" accept="application/json,.json" style="display:none;" />
+          </label>
+        </div>
+
+        <div class="res-actions-grid">
+          <button type="button" id="res-add-site-btn" class="res-action-btn">+ Add Website</button>
+          <button type="button" id="res-add-folder-btn" class="res-action-btn">+ New Folder</button>
+        </div>
+
+        <div class="res-search-wrap">
+          <span class="res-search-icon" aria-hidden="true">&#128269;</span>
+          <input id="res-search-input" type="text" class="res-search-input" placeholder="Search..." />
+        </div>
+
+        <div id="res-pills" class="res-pills"></div>
+        <div id="res-content"></div>
+      </section>
+
+      <!-- 4. PLAN TAB -->
+      <section id="panel-plan" class="panel" aria-label="Plan">
+        <button type="button" id="plan-mot-btn" class="plan-mot-card" aria-label="Motivation bar, tap to edit lines">
+          <div class="plan-mot-top">
+            <span class="label">MOTIVATION</span>
+            <span id="plan-mot-badge" class="plan-mot-badge">1/5</span>
+          </div>
+          <div id="plan-mot-text" class="plan-mot-text">Discipline compounds faster than capital.</div>
+          <span id="plan-mot-progress" class="plan-mot-progress"></span>
+        </button>
+        <div id="plan-sections"></div>
+      </section>
+
+      <!-- 5. COMPOUNDING TAB -->
+      <section id="panel-compounding" class="panel" aria-label="Compounding">
+        <div class="card">
+          <div style="font-size:19px;font-weight:900;margin-bottom:10px;">Daily Compound Calculator</div>
+          <div class="label">Principal</div>
+          <input id="cmp-start" type="number" step="any" min="0" placeholder="0" class="input" style="margin-top:6px;" />
+          <div class="grid-2" style="margin-top:10px;">
+            <div>
+              <div class="label">Rate % per day</div>
+              <input id="cmp-rate" type="number" step="any" placeholder="0" class="input" style="margin-top:6px;" />
+            </div>
+            <div>
+              <div class="label">Time (days)</div>
+              <input id="cmp-steps" type="number" step="1" min="0" placeholder="0" class="input" style="margin-top:6px;" />
+            </div>
+          </div>
+          <div class="grid-2" style="margin-top:12px;">
+            <button type="button" id="cmp-calc" class="btn btn-primary">Calculate</button>
+            <button type="button" id="cmp-clear" class="btn">Clear</button>
+          </div>
+        </div>
+
+        <div id="cmp-results" style="display:none;">
+          <div class="cmp-kpi-grid">
+            <div class="cmp-kpi-card">
+              <div class="label">Final balance</div>
+              <div id="cmp-final" class="cmp-kpi-val">0.00</div>
+            </div>
+            <div class="cmp-kpi-card">
+              <div class="label">Total interest</div>
+              <div id="cmp-interest" class="cmp-kpi-val" style="color:var(--green);">0.00</div>
+            </div>
+            <div class="cmp-kpi-card">
+              <div class="label">Total growth</div>
+              <div id="cmp-growth" class="cmp-kpi-val">0.00%</div>
+            </div>
+            <div class="cmp-kpi-card">
+              <div class="label">Last day interest</div>
+              <div id="cmp-last-interest" class="cmp-kpi-val">0.00</div>
+            </div>
+          </div>
+
+          <div class="cmp-table-wrap">
+            <table class="cmp-table">
+              <thead>
+                <tr>
+                  <th>Day</th>
+                  <th>Start Balance</th>
+                  <th>Interest</th>
+                  <th>End Balance</th>
+                </tr>
+              </thead>
+              <tbody id="cmp-schedule-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. ALARM TAB -->
+      <section id="panel-alarm" class="panel" aria-label="Alarm">
+        <div id="alarm-list-view">
+          <div class="row" style="margin-bottom:10px;">
+            <div>
+              <div class="label">ALARMS</div>
+              <div id="alarm-next-label" style="font-size:14px;font-weight:700;margin-top:2px;">None</div>
+            </div>
+            <button type="button" id="alarm-open-builder" class="btn btn-primary btn-sm">+ New Alarm</button>
+          </div>
+          <div id="alarm-list"></div>
+        </div>
+
+        <div id="alarm-builder-view" style="display:none;">
+          <div class="row" style="margin-bottom:10px;">
+            <button type="button" id="alarm-back" class="cal-nav-btn" aria-label="Back">&lsaquo;</button>
+            <div style="font-size:17px;font-weight:800;">New alarm</div>
+            <button type="button" id="alarm-save" class="btn btn-primary btn-sm">Save</button>
+          </div>
+
+          <div class="card">
+            <div class="label">Alarm Name</div>
+            <input id="alarm-name" type="text" class="input" style="margin-top:6px;" value="🙂" />
+
+            <div class="label" style="margin-top:12px;">Alarm Type</div>
+            <div class="seg-group">
+              <button type="button" class="seg-btn active" data-alarm-type="week">Day of the Week</button>
+              <button type="button" class="seg-btn" data-alarm-type="date">Date</button>
+            </div>
+            <div id="alarm-date-wrap" style="display:none;margin-top:8px;">
+              <input id="alarm-date" type="date" class="input" />
+            </div>
+
+            <div class="label" style="margin-top:12px;">Number of times the alarm ring</div>
+            <div class="seg-group">
+              <button type="button" class="seg-btn active" data-alarm-ring="repeat">Repeat</button>
+              <button type="button" class="seg-btn" data-alarm-ring="one">One time</button>
+            </div>
+
+            <div class="label" style="margin-top:12px;">Vibration Sec</div>
+            <div class="grid-2" style="grid-template-columns:1fr 1fr auto;margin-top:8px;align-items:center;">
+              <button type="button" class="seg-btn" data-alarm-vib="nolimit" style="margin-top:0;">No Limit</button>
+              <button type="button" class="seg-btn active" data-alarm-vib="custom" style="margin-top:0;">Custom</button>
+              <div style="display:flex;align-items:center;gap:4px;">
+                <input id="alarm-vib-sec" type="number" min="1" value="2" class="input" style="width:62px;text-align:center;padding:9px 6px;" />
+                <span style="font-size:12px;color:var(--muted);">Sec</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="alarm-week-card" class="card">
+            <div class="label">Alarm Week</div>
+            <div id="alarm-days" class="days-row"></div>
+          </div>
+
+          <div class="card">
+            <div style="font-size:16px;font-weight:800;margin-bottom:8px;">Repeat Settings</div>
+            <div class="grid-2">
+              <div>
+                <div class="label">Start</div>
+                <input id="alarm-start" type="time" value="00:00" class="input" style="margin-top:6px;" />
+              </div>
+              <div>
+                <div class="label">End</div>
+                <input id="alarm-end" type="time" value="23:30" class="input" style="margin-top:6px;" />
+              </div>
+              <div>
+                <div class="label">Interval hours</div>
+                <input id="alarm-int-h" type="number" min="0" max="23" value="0" class="input" style="margin-top:6px;" />
+              </div>
+              <div>
+                <div class="label">Interval minutes</div>
+                <input id="alarm-int-m" type="number" min="0" max="59" value="30" class="input" style="margin-top:6px;" />
+              </div>
+            </div>
+
+            <div class="label" style="margin-top:12px;">Alarm List</div>
+            <div id="alarm-preview-list" class="alarm-preview-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. BLOCK TAB -->
+      <section id="panel-block" class="panel" aria-label="Block">
+        <div class="row" style="margin-bottom:10px;">
+          <div>
+            <div class="label">APP BLOCKING</div>
+            <div style="font-size:14px;font-weight:700;margin-top:2px;">Per-App Schedules</div>
+          </div>
+          <button type="button" id="block-open-add-app" class="btn btn-primary btn-sm">+ Add App</button>
+        </div>
+        <div id="block-apps-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Trade Log Modal -->
+  <div id="trade-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="row">
+        <div>
+          <div class="label">TRADE LOG</div>
+          <div id="trade-modal-date" style="font-size:17px;font-weight:800;"></div>
+        </div>
+        <button type="button" id="trade-close" class="cal-nav-btn" aria-label="Close">&times;</button>
+      </div>
+      <div id="trade-modal-list"></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;">
+        <input id="trade-r-input" type="number" step="any" placeholder="R (e.g. 2 or 1)" class="input" style="flex:1;min-width:130px;" />
+        <label class="neg-check-wrap" for="trade-neg-tick">
+          <input id="trade-neg-tick" type="checkbox" />
+          <span>Negative return (-)</span>
+        </label>
+      </div>
+      <input id="trade-note" type="text" placeholder="Note (optional)" class="input" />
+      <label class="btn" style="text-align:center;">
+        Add Image / Video
+        <input id="trade-media-input" type="file" accept="image/*,video/*" multiple style="display:none;" />
+      </label>
+      <div id="trade-media-preview" class="media-grid"></div>
+      <button type="button" id="trade-save" class="btn btn-primary">Add Trade</button>
+    </div>
+  </div>
+
+  <!-- Monthly Goal Modal -->
+  <div id="goal-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="row">
+        <div>
+          <div class="label">MONTHLY GOAL</div>
+          <div style="font-size:17px;font-weight:800;">Target R</div>
+        </div>
+        <button type="button" id="goal-close" class="cal-nav-btn" aria-label="Close">&times;</button>
+      </div>
+      <input id="goal-input" type="number" step="any" min="0.1" class="input" placeholder="5" />
+      <button type="button" id="goal-save" class="btn btn-primary">Save Target</button>
+    </div>
+  </div>
+
+  <!-- Rules Manager Modal -->
+  <div id="rules-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="row">
+        <div>
+          <div class="label">TRADING RULES</div>
+          <div style="font-size:17px;font-weight:800;">Manage Rules</div>
+        </div>
+        <button type="button" id="rules-close" class="cal-nav-btn" aria-label="Close">&times;</button>
+      </div>
+      <div id="rules-list"></div>
+      <div class="tick-row">
+        <input id="rule-new-input" type="text" placeholder="Add new rule..." class="input" />
+        <button type="button" id="rule-add-btn" class="btn btn-primary btn-sm">Add</button>
+      </div>
+      <button type="button" id="rules-save-btn" class="btn btn-primary">Save Rules</button>
+    </div>
+  </div>
+
+  <!-- Add App Modal -->
+  <div id="add-app-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="row">
+        <div>
+          <div class="label">BLOCK LIST</div>
+          <div style="font-size:17px;font-weight:800;">Add App</div>
+        </div>
+        <button type="button" id="add-app-close" class="cal-nav-btn" aria-label="Close">&times;</button>
+      </div>
+      <input id="add-app-name" type="text" placeholder="App name (e.g. YouTube)" class="input" />
+      <button type="button" id="add-app-save" class="btn btn-primary">Add App</button>
+    </div>
+  </div>
+
+  <!-- Per-App Windows Modal -->
+  <div id="app-windows-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="row">
+        <div>
+          <div class="label">BLOCKING WINDOWS</div>
+          <div id="app-windows-title" style="font-size:17px;font-weight:800;">App</div>
+        </div>
+        <button type="button" id="app-windows-close" class="cal-nav-btn" aria-label="Close">&times;</button>
+      </div>
+      <div id="app-windows-list"></div>
+      <div class="grid-2">
+        <div>
+          <div class="label">Start</div>
+          <input id="win-start" type="time" value="09:00" class="input" style="margin-top:4px;" />
+        </div>
+        <div>
+          <div class="label">End</div>
+          <input id="win-end" type="time" value="17:00" class="input" style="margin-top:4px;" />
+        </div>
+      </div>
+      <div>
+        <div class="label">Block Screen Message</div>
+        <input id="win-message" type="text" placeholder="Stay out of the market. Stick to the plan." class="input" style="margin-top:4px;" />
+      </div>
+      <div id="win-days" class="days-row"></div>
+      <button type="button" id="win-add-btn" class="btn btn-primary">Add Window</button>
+    </div>
+  </div>
+
+  <!-- Vibration-Only Alarm Alert Overlay -->
+  <div id="alarm-alert-overlay" class="alarm-alert-overlay" role="dialog" aria-modal="true" aria-label="Vibration alarm alert">
+    <div class="alarm-alert-card">
+      <div class="alarm-vib-ring" aria-hidden="true">&#128243;</div>
+      <div class="label" style="color:var(--teal);">VIBRATION ONLY &middot; NO RINGTONE</div>
+      <div id="alarm-alert-name" style="font-size:24px;font-weight:900;margin-top:6px;">Alarm</div>
+      <div id="alarm-alert-meta" style="font-size:13px;color:var(--muted);margin-top:4px;">Strong vibration active</div>
+      <div class="grid-2" style="margin-top:18px;">
+        <button type="button" id="alarm-snooze-btn" class="btn">Snooze 5m</button>
+        <button type="button" id="alarm-dismiss-btn" class="btn btn-primary">Dismiss</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pitch-Black (#000000) Blocker Overlay -->
+  <div id="blackout-overlay" class="blackout-overlay" role="dialog" aria-modal="true" aria-label="App blocked">
+    <div id="blackout-message" class="blackout-message"></div>
+    <button type="button" id="blackout-escape-btn" class="blackout-escape-btn">Emergency Unlock</button>
+  </div>
+
+  <!-- Media Lightbox -->
+  <div id="lightbox" class="lightbox" aria-modal="true">
+    <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Close media">&times;</button>
+    <div id="lightbox-content"></div>
+  </div>
+
+  <!-- Research Add/Edit Website Modal -->
+  <div id="res-site-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="row">
+        <div>
+          <div class="label">RESEARCH</div>
+          <div id="res-site-modal-title" style="font-size:17px;font-weight:800;">Add Website</div>
+        </div>
+        <button type="button" id="res-site-close" class="cal-nav-btn" aria-label="Close">&times;</button>
+      </div>
+      <div class="label">Name</div>
+      <input id="res-site-name" type="text" class="input" placeholder="e.g. Bloomberg" />
+      <div class="label">URL</div>
+      <input id="res-site-url" type="text" class="input" placeholder="e.g. bloomberg.com" />
+      <div class="label">Category / Folder</div>
+      <select id="res-site-category" class="input"></select>
+      <div class="label">Custom Logo URL (optional)</div>
+      <input id="res-site-logo-url" type="text" class="input" placeholder="https://... or leave blank for auto logo" />
+      <label class="btn" style="text-align:center;">
+        Upload Custom Logo Image
+        <input id="res-site-logo-file" type="file" accept="image/*" style="display:none;" />
+      </label>
+      <div id="res-site-logo-preview" style="display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);"></div>
+      <button type="button" id="res-site-save" class="btn btn-primary">Save Website</button>
+    </div>
+  </div>
+
+  <!-- Research New Folder Modal -->
+  <div id="res-folder-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="row">
+        <div>
+          <div class="label">RESEARCH</div>
+          <div style="font-size:17px;font-weight:800;">New Folder</div>
+        </div>
+        <button type="button" id="res-folder-close" class="cal-nav-btn" aria-label="Close">&times;</button>
+      </div>
+      <div class="label">Folder Name</div>
+      <input id="res-folder-name" type="text" class="input" placeholder="e.g. Macro, Fed, Orderflow" />
+      <button type="button" id="res-folder-save" class="btn btn-primary">Create Folder</button>
+    </div>
+  </div>
+
+  <!-- Plan Checklist Item Modal -->
+  <div id="plan-item-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="row">
+        <div>
+          <div id="plan-item-section-label" class="label">PLAN</div>
+          <div id="plan-item-modal-title" style="font-size:17px;font-weight:800;">Add Item</div>
+        </div>
+        <button type="button" id="plan-item-close" class="cal-nav-btn" aria-label="Close">&times;</button>
+      </div>
+      <input id="plan-item-input" type="text" class="input" placeholder="Enter target or item..." />
+      <button type="button" id="plan-item-save" class="btn btn-primary">Save Item</button>
+    </div>
+  </div>
+
+  <!-- Plan Motivation Editor Modal -->
+  <div id="plan-mot-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="row">
+        <div>
+          <div class="label">MOTIVATION BAR</div>
+          <div style="font-size:17px;font-weight:800;">Edit Motivation Lines</div>
+        </div>
+        <button type="button" id="plan-mot-close" class="cal-nav-btn" aria-label="Close">&times;</button>
+      </div>
+      <div id="plan-mot-list"></div>
+      <div class="tick-row">
+        <input id="plan-mot-new-input" type="text" placeholder="Add motivation line..." class="input" />
+        <button type="button" id="plan-mot-add-btn" class="btn btn-primary btn-sm">Add</button>
+      </div>
+      <button type="button" id="plan-mot-save-btn" class="btn btn-primary">Save Lines</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ====================================================================
+         Constants & Seeded Defaults
+         ==================================================================== */
+      var STORAGE_KEY = "trading_utility_state_v1";
+      var DB_NAME = "trading_utility_media_db";
+      var DB_STORE = "media";
+
+      var DAY_LABELS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
+      var MONTH_NAMES = [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+      ];
+
+      var DEFAULT_RULES = [
+        "Pair = XAUUSD",
+        "Risk-Reward = 1:1",
+        "Timeframe = M30",
+        "Daily Setup Limit = 1",
+        "Risk Per Setup = 20%",
+        "Monthly Profit Target = +6R",
+        "Strategy = Leap Candle Theory",
+        "Entry Time = xx:00\u2013xx:03 / xx:30\u2013xx:33"
+      ];
+
+      var DEFAULT_MOTIVATIONS = [
+        "Discipline compounds faster than capital.",
+        "One A+ setup beats ten impulsive entries.",
+        "Protect the downside; the R will follow.",
+        "Process first, PnL is a byproduct.",
+        "Stay patient at the session open."
+      ];
+
+      var DEFAULT_PLAN_SECTIONS = [
+        { key: "yearly", title: "Yearly Target" },
+        { key: "monthly", title: "Monthly Target" },
+        { key: "wishlist", title: "Wishlist" },
+        { key: "skill", title: "Skill" },
+        { key: "achievements", title: "Achievements" }
+      ];
+
+      var RES_BASE_CATEGORIES = ["News", "Research", "Analysis", "Skill", "AI"];
+
+      /* ====================================================================
+         State & UI Controller Variables
+         ==================================================================== */
+      var state = loadState();
+      var memoryMedia = {};
+      var dbPromise = null;
+
+      var activeDateKey = null;
+      var activeGoalMonthKey = null;
+      var activeBlockAppId = null;
+      var activePlanSection = null;
+      var editingPlanItemId = null;
+      var compoundCalculated = false;
+
+      var resEditMode = false;
+      var resFilter = "All";
+      var resSearch = "";
+      var editingSiteId = null;
+      var pendingCustomLogoDataUrl = "";
+
+      var rulesIndex = 0;
+      var rulesTimerId = null;
+      var rulesSwapTimeoutId = null;
+      var rulesRafId = null;
+
+      var motIndex = 0;
+      var motTimerId = null;
+      var motSwapTimeoutId = null;
+      var motRafId = null;
+
+      var alarmTypeMode = "week";
+      var alarmRingMode = "repeat";
+      var alarmVibMode = "custom";
+      var alarmDays = [0, 1, 2, 3, 4];
+      var winDays = [0, 1, 2, 3, 4];
+      var eventsBound = false;
+
+      var alarmPollTimerId = null;
+      var alarmVibLoopId = null;
+      var alarmAutoStopId = null;
+      var alarmFiredSlots = {};
+      var activeAlertAlarm = null;
+      var blackoutHoldTimerId = null;
+
+      /* ====================================================================
+         Normalizers & Persistence
+         ==================================================================== */
+      function normalizeAlarm(a) {
+        if (!a || typeof a !== "object") return null;
+        return {
+          id: String(a.id || ("al-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6))),
+          name: String(a.name || "🙂"),
+          type: a.type === "date" ? "date" : "week",
+          date: String(a.date || ""),
+          ringMode: a.ringMode === "one" ? "one" : "repeat",
+          vibMode: a.vibMode === "nolimit" ? "nolimit" : "custom",
+          vibSec: Math.max(1, parseInt(a.vibSec, 10) || 2),
+          days: Array.isArray(a.days) ? a.days.filter(function (d) { return d >= 0 && d <= 6; }) : [0, 1, 2, 3, 4],
+          start: String(a.start || "00:00"),
+          end: String(a.end || "23:30"),
+          intH: Math.max(0, parseInt(a.intH, 10) || 0),
+          intM: Math.max(0, parseInt(a.intM, 10) || 0),
+          enabled: a.enabled !== false
+        };
+      }
+
+      function normalizeBlockApp(app) {
+        if (!app || typeof app !== "object") return null;
+        var wins = Array.isArray(app.windows) ? app.windows.map(function (w) {
+          return {
+            id: String(w.id || ("w-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5))),
+            start: String(w.start || "09:00"),
+            end: String(w.end || "17:00"),
+            message: typeof w.message === "string" ? w.message : "Blocked during scheduled trading hours.",
+            days: Array.isArray(w.days) ? w.days.slice() : [0, 1, 2, 3, 4],
+            enabled: w.enabled !== false
+          };
+        }) : [];
+        return {
+          id: String(app.id || ("app-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5))),
+          name: String(app.name || "App"),
+          blocked: app.blocked !== false,
+          windows: wins
+        };
+      }
+
+      function normalizeResearchUrl(raw) {
+        var u = String(raw || "").trim();
+        if (!u) return "";
+        if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+        return u;
+      }
+
+      function extractDomain(url) {
+        try {
+          var parsed = new URL(normalizeResearchUrl(url));
+          return parsed.hostname.replace(/^www\./i, "");
+        } catch (e) {
+          return String(url || "").replace(/^https?:\/\//i, "").split("/")[0];
+        }
+      }
+
+      function normalizeResearchSite(site) {
+        if (!site || typeof site !== "object") return null;
+        var url = normalizeResearchUrl(site.url || "");
+        var name = String(site.name || extractDomain(url) || "Site").trim();
+        return {
+          id: String(site.id || ("site-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6))),
+          name: name,
+          url: url,
+          category: String(site.category || "Research").trim() || "Research",
+          customLogo: typeof site.customLogo === "string" ? site.customLogo : "",
+          logoCacheBust: Number(site.logoCacheBust) || 0
+        };
+      }
+
+      function normalizePlanItem(item) {
+        if (!item || typeof item !== "object") return null;
+        return {
+          id: String(item.id || ("pl-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6))),
+          text: String(item.text || "").trim(),
+          done: Boolean(item.done)
+        };
+      }
+
+      function loadState() {
+        var merged = {
+          activeTab: "calendar",
+          cal: {
+            year: 2026,
+            month: 11,
+            showWeekends: false,
+            goals: {},
+            trades: {},
+            rules: DEFAULT_RULES.slice()
+          },
+          lot: { risk: "", sl: "", pipVal: "10" },
+          compound: { start: "", rate: "", steps: "" },
+          alarms: [],
+          block: { apps: [] },
+          research: { folders: [], sites: [] },
+          plan: {
+            motivation: DEFAULT_MOTIVATIONS.slice(),
+            sections: {
+              yearly: [],
+              monthly: [],
+              wishlist: [],
+              skill: [],
+              achievements: []
+            }
+          }
+        };
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return merged;
+          var parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object") return merged;
+
+          if (typeof parsed.activeTab === "string") merged.activeTab = parsed.activeTab;
+          if (parsed.cal && typeof parsed.cal === "object") {
+            merged.cal.year = parseInt(parsed.cal.year, 10) || 2026;
+            merged.cal.month = Math.min(11, Math.max(0, parseInt(parsed.cal.month, 10)));
+            if (isNaN(merged.cal.month)) merged.cal.month = 11;
+            merged.cal.showWeekends = Boolean(parsed.cal.showWeekends);
+            if (parsed.cal.goals && typeof parsed.cal.goals === "object") {
+              merged.cal.goals = Object.assign({}, parsed.cal.goals);
+            }
+            if (parsed.cal.trades && typeof parsed.cal.trades === "object") {
+              merged.cal.trades = Object.assign({}, parsed.cal.trades);
+            }
+            if (Array.isArray(parsed.cal.rules)) {
+              merged.cal.rules = parsed.cal.rules
+                .map(function (r) { return typeof r === "string" ? r.trim() : ""; })
+                .filter(Boolean);
+            }
+          }
+          if (parsed.lot && typeof parsed.lot === "object") {
+            merged.lot.risk = parsed.lot.risk != null ? String(parsed.lot.risk) : "";
+            merged.lot.sl = parsed.lot.sl != null ? String(parsed.lot.sl) : "";
+            merged.lot.pipVal = parsed.lot.pipVal != null && String(parsed.lot.pipVal) !== "" ? String(parsed.lot.pipVal) : "10";
+          }
+          if (parsed.compound && typeof parsed.compound === "object") {
+            merged.compound.start = parsed.compound.start != null ? String(parsed.compound.start) : "";
+            merged.compound.rate = parsed.compound.rate != null ? String(parsed.compound.rate) : "";
+            merged.compound.steps = parsed.compound.steps != null ? String(parsed.compound.steps) : "";
+          }
+          if (Array.isArray(parsed.alarms)) {
+            merged.alarms = parsed.alarms.map(normalizeAlarm).filter(Boolean);
+          }
+          if (parsed.block && Array.isArray(parsed.block.apps)) {
+            merged.block.apps = parsed.block.apps.map(normalizeBlockApp).filter(Boolean);
+          }
+          if (parsed.research && typeof parsed.research === "object") {
+            if (Array.isArray(parsed.research.folders)) {
+              merged.research.folders = parsed.research.folders
+                .map(function (f) { return String(f || "").trim(); })
+                .filter(Boolean);
+            }
+            if (Array.isArray(parsed.research.sites)) {
+              merged.research.sites = parsed.research.sites.map(normalizeResearchSite).filter(Boolean);
+            }
+          }
+          if (parsed.plan && typeof parsed.plan === "object") {
+            if (Array.isArray(parsed.plan.motivation)) {
+              merged.plan.motivation = parsed.plan.motivation
+                .map(function (m) { return typeof m === "string" ? m.trim() : ""; })
+                .filter(Boolean);
+            }
+            if (parsed.plan.sections && typeof parsed.plan.sections === "object") {
+              DEFAULT_PLAN_SECTIONS.forEach(function (sec) {
+                var arr = parsed.plan.sections[sec.key];
+                if (Array.isArray(arr)) {
+                  merged.plan.sections[sec.key] = arr
+                    .map(normalizePlanItem)
+                    .filter(function (x) { return x && x.text; });
+                }
+              });
+            }
+          }
+        } catch (e) {}
+        return merged;
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      /* ====================================================================
+         IndexedDB Media Storage with Safe Fallback
+         ==================================================================== */
+      function openMediaDB() {
+        if (dbPromise) return dbPromise;
+        if (!("indexedDB" in window)) return Promise.resolve(null);
+        dbPromise = new Promise(function (resolve) {
+          try {
+            var req = indexedDB.open(DB_NAME, 1);
+            req.onupgradeneeded = function (e) {
+              var db = e.target.result;
+              if (!db.objectStoreNames.contains(DB_STORE)) {
+                db.createObjectStore(DB_STORE, { keyPath: "id" });
+              }
+            };
+            req.onsuccess = function () { resolve(req.result); };
+            req.onerror = function () { resolve(null); };
+          } catch (e) {
+            resolve(null);
+          }
+        });
+        return dbPromise;
+      }
+
+      function saveMediaItem(record) {
+        memoryMedia[record.id] = record;
+        return openMediaDB().then(function (db) {
+          if (!db) return;
+          return new Promise(function (resolve) {
+            try {
+              var tx = db.transaction(DB_STORE, "readwrite");
+              tx.objectStore(DB_STORE).put(record);
+              tx.oncomplete = function () { resolve(); };
+              tx.onerror = function () { resolve(); };
+            } catch (e) {
+              resolve();
+            }
+          });
+        });
+      }
+
+      function getMediaItem(id) {
+        if (memoryMedia[id]) return Promise.resolve(memoryMedia[id]);
+        return openMediaDB().then(function (db) {
+          if (!db) return null;
+          return new Promise(function (resolve) {
+            try {
+              var tx = db.transaction(DB_STORE, "readonly");
+              var req = tx.objectStore(DB_STORE).get(id);
+              req.onsuccess = function () {
+                if (req.result) memoryMedia[id] = req.result;
+                resolve(req.result || null);
+              };
+              req.onerror = function () { resolve(null); };
+            } catch (e) {
+              resolve(null);
+            }
+          });
+        });
+      }
+
+      function deleteMediaItem(id) {
+        delete memoryMedia[id];
+        return openMediaDB().then(function (db) {
+          if (!db) return;
+          return new Promise(function (resolve) {
+            try {
+              var tx = db.transaction(DB_STORE, "readwrite");
+              tx.objectStore(DB_STORE).delete(id);
+              tx.oncomplete = function () { resolve(); };
+              tx.onerror = function () { resolve(); };
+            } catch (e) {
+              resolve();
+            }
+          });
+        });
+      }
+
+      /* ====================================================================
+         Tab Switching
+         ==================================================================== */
+      function setActiveTab(tab) {
+        var valid = ["calendar", "lot", "research", "plan", "compounding", "alarm", "block"];
+        if (valid.indexOf(tab) === -1) tab = "calendar";
+        state.activeTab = tab;
+        saveState();
+
+        document.querySelectorAll(".tab-btn").forEach(function (btn) {
+          btn.classList.toggle("active", btn.getAttribute("data-tab") === tab);
+        });
+        document.querySelectorAll(".panel").forEach(function (panel) {
+          panel.classList.toggle("active", panel.id === "panel-" + tab);
+        });
+
+        if (tab === "calendar") {
+          try { renderCalendar(); } catch (e) {}
+          try { syncRulesTickerState(); } catch (e) {}
+        } else {
+          try { stopRulesTicker(); } catch (e) {}
+        }
+
+        if (tab === "plan") {
+          try { renderPlan(); } catch (e) {}
+          try { syncMotivationTickerState(); } catch (e) {}
+        } else {
+          try { stopMotivationTicker(); } catch (e) {}
+        }
+      }
+
+      function isAnyModalOpen() {
+        return Boolean(document.querySelector(".modal-backdrop.open, .lightbox.open"));
+      }
+
+      function closeModal(id) {
+        var m = document.getElementById(id);
+        if (m) m.classList.remove("open");
+        syncRulesTickerState();
+        syncMotivationTickerState();
+      }
+
+      function openModal(id) {
+        var m = document.getElementById(id);
+        if (m) m.classList.add("open");
+        syncRulesTickerState();
+        syncMotivationTickerState();
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+
+      /* ====================================================================
+         1. Calendar & Animated 3s Rules Ticker
+         ==================================================================== */
+      function makeMonthKey(year, month) {
+        return year + "-" + String(month + 1).padStart(2, "0");
+      }
+
+      function formatR(val) {
+        var n = Number(val) || 0;
+        if (n > 0) return "+" + (Math.round(n * 100) / 100) + "R";
+        if (n < 0) return (Math.round(n * 100) / 100) + "R";
+        return "0R";
+      }
+
+      function getDayTrades(dateKey) {
+        var list = state.cal.trades[dateKey];
+        return Array.isArray(list) ? list : [];
+      }
+
+      function renderCalendar() {
+        var year = state.cal.year;
+        var month = state.cal.month;
+        var showWeekends = Boolean(state.cal.showWeekends);
+        var cols = showWeekends ? 7 : 5;
+
+        var titleEl = document.getElementById("cal-month-title");
+        if (titleEl) titleEl.innerHTML = MONTH_NAMES[month] + " <span>" + year + "</span>";
+
+        var wkToggle = document.getElementById("cal-weekends-toggle");
+        if (wkToggle) wkToggle.setAttribute("aria-checked", showWeekends ? "true" : "false");
+
+        var dowEl = document.getElementById("cal-dow");
+        if (dowEl) {
+          dowEl.style.gridTemplateColumns = "repeat(" + cols + ", minmax(0, 1fr))";
+          var headers = showWeekends ? DAY_LABELS : DAY_LABELS.slice(0, 5);
+          dowEl.innerHTML = headers.map(function (d) { return "<div>" + d + "</div>"; }).join("");
+        }
+
+        var daysInMonth = new Date(year, month + 1, 0).getDate();
+        var totalR = 0;
+        var tradeCount = 0;
+        var winTrades = 0;
+        var bestDay = null;
+        var cumCurve = [0];
+        var dayEntries = [];
+
+        for (var d = 1; d <= daysInMonth; d++) {
+          var key = year + "-" + String(month + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+          var trades = getDayTrades(key);
+          var sumR = 0;
+          trades.forEach(function (t) {
+            var rv = Number(t.r) || 0;
+            sumR += rv;
+            tradeCount += 1;
+            if (rv > 0) winTrades += 1;
+          });
+          if (trades.length > 0) {
+            totalR += sumR;
+            cumCurve.push(totalR);
+            if (bestDay === null || sumR > bestDay) bestDay = sumR;
+          }
+          var jsDay = new Date(year, month, d).getDay();
+          var monIdx = (jsDay + 6) % 7;
+          if (!showWeekends && monIdx >= 5) continue;
+          dayEntries.push({ day: d, key: key, monIdx: monIdx, trades: trades, sumR: sumR });
+        }
+
+        var totalEl = document.getElementById("cal-total");
+        if (totalEl) {
+          totalEl.textContent = formatR(totalR);
+          totalEl.className = "cal-total-val " + (totalR > 0 ? "" : totalR < 0 ? "neg" : "zero");
+        }
+
+        var wrEl = document.getElementById("cal-winrate");
+        if (wrEl) wrEl.textContent = (tradeCount > 0 ? Math.round((winTrades / tradeCount) * 100) : 0) + "%";
+
+        var tcEl = document.getElementById("cal-trades-count");
+        if (tcEl) tcEl.textContent = String(tradeCount);
+
+        var bdEl = document.getElementById("cal-best-day");
+        if (bdEl) bdEl.textContent = bestDay === null ? "0R" : formatR(bestDay);
+
+        var mKey = makeMonthKey(year, month);
+        var goalR = Number(state.cal.goals[mKey]) || 5;
+        var pct = goalR > 0 ? Math.max(0, Math.round((totalR / goalR) * 100)) : 0;
+        var clamped = Math.min(100, pct);
+        var circ = 2 * Math.PI * 30;
+        var arc = document.getElementById("goal-ring-arc");
+        if (arc) {
+          arc.setAttribute("stroke-dasharray", circ.toFixed(1));
+          arc.setAttribute("stroke-dashoffset", (circ - (circ * clamped) / 100).toFixed(1));
+        }
+        var pctEl = document.getElementById("goal-ring-pct");
+        if (pctEl) pctEl.textContent = pct + "%";
+        var subEl = document.getElementById("goal-ring-sub");
+        if (subEl) subEl.textContent = (Math.round(totalR * 10) / 10) + "/" + goalR + "R";
+
+        renderEquityCurve(cumCurve);
+
+        var gridEl = document.getElementById("cal-grid");
+        if (!gridEl) return;
+        gridEl.style.gridTemplateColumns = "repeat(" + cols + ", minmax(0, 1fr))";
+
+        var firstJsDay = new Date(year, month, 1).getDay();
+        var firstMonIdx = (firstJsDay + 6) % 7;
+        var leadEmpty = showWeekends ? firstMonIdx : Math.min(firstMonIdx, 5);
+        if (!showWeekends && firstMonIdx >= 5) leadEmpty = 0;
+
+        var cells = [];
+        for (var i = 0; i < leadEmpty; i++) cells.push('<div class="day-tile empty"></div>');
+
+        dayEntries.forEach(function (entry) {
+          var cls = ["day-tile"];
+          if (entry.trades.length > 0) {
+            if (entry.sumR > 0) cls.push("win");
+            else if (entry.sumR < 0) cls.push("loss");
+          }
+          var rHtml = entry.trades.length > 0 ? '<div class="day-r">' + formatR(entry.sumR) + "</div>" : "";
+          var cHtml = entry.trades.length > 0
+            ? '<div class="day-count">' + entry.trades.length + (entry.trades.length === 1 ? " trade" : " trades") + "</div>"
+            : "";
+
+          cells.push(
+            '<button type="button" class="' + cls.join(" ") + '" data-date="' + entry.key + '">' +
+              '<div class="day-num">' + entry.day + "</div>" +
+              rHtml +
+              cHtml +
+            "</button>"
+          );
+        });
+
+        while (cells.length % cols !== 0) cells.push('<div class="day-tile empty"></div>');
+
+        var rows = Math.max(5, Math.ceil(cells.length / cols));
+        gridEl.style.setProperty("--rows", String(rows));
+        gridEl.innerHTML = cells.join("");
+
+        renderRulesTicker();
+      }
+
+      function renderEquityCurve(values) {
+        var lineEl = document.getElementById("cal-curve-line");
+        var areaEl = document.getElementById("cal-curve-area");
+        if (!lineEl || !areaEl) return;
+
+        var w = 240, h = 48, padY = 6;
+        var minV = Math.min.apply(null, values);
+        var maxV = Math.max.apply(null, values);
+        if (minV === maxV) { minV -= 1; maxV += 1; }
+
+        var pts = values.map(function (v, idx) {
+          var x = values.length === 1 ? w / 2 : (idx / (values.length - 1)) * w;
+          var norm = (v - minV) / (maxV - minV);
+          var y = h - padY - norm * (h - padY * 2);
+          return [x.toFixed(1), y.toFixed(1)];
+        });
+
+        var dLine = pts.map(function (p, i) { return (i === 0 ? "M" : "L") + p[0] + "," + p[1]; }).join(" ");
+        var dArea = dLine + " L" + pts[pts.length - 1][0] + "," + h + " L" + pts[0][0] + "," + h + " Z";
+        lineEl.setAttribute("d", dLine);
+        areaEl.setAttribute("d", dArea);
+      }
+
+      function getRulesList() {
+        if (!state.cal || !Array.isArray(state.cal.rules)) state.cal.rules = DEFAULT_RULES.slice();
+        return state.cal.rules;
+      }
+
+      function restartRulesProgress() {
+        var bar = document.getElementById("rules-ticker-progress");
+        if (!bar) return;
+        if (rulesRafId) { cancelAnimationFrame(rulesRafId); rulesRafId = null; }
+        bar.classList.remove("animating");
+        bar.style.transform = "scaleX(0)";
+        if (isAnyModalOpen() || state.activeTab !== "calendar" || getRulesList().length <= 1) return;
+
+        rulesRafId = requestAnimationFrame(function () {
+          rulesRafId = requestAnimationFrame(function () {
+            bar.style.transform = "";
+            bar.classList.add("animating");
+            rulesRafId = null;
+          });
+        });
+      }
+
+      function renderRulesTicker() {
+        var rules = getRulesList();
+        var textEl = document.getElementById("rules-ticker-text");
+        var badgeEl = document.getElementById("rules-ticker-badge");
+        if (!textEl || !badgeEl) return;
+
+        if (!rules.length) {
+          textEl.textContent = "Tap to add trading rules";
+          textEl.classList.remove("is-swapping");
+          badgeEl.textContent = "0/0";
+          restartRulesProgress();
+          return;
+        }
+        if (rulesIndex >= rules.length) rulesIndex = 0;
+        textEl.textContent = rules[rulesIndex];
+        badgeEl.textContent = (rulesIndex + 1) + "/" + rules.length;
+        restartRulesProgress();
+      }
+
+      function stopRulesTicker() {
+        if (rulesTimerId) { clearInterval(rulesTimerId); rulesTimerId = null; }
+        if (rulesSwapTimeoutId) { clearTimeout(rulesSwapTimeoutId); rulesSwapTimeoutId = null; }
+        if (rulesRafId) { cancelAnimationFrame(rulesRafId); rulesRafId = null; }
+        var textEl = document.getElementById("rules-ticker-text");
+        if (textEl) textEl.classList.remove("is-swapping");
+        var bar = document.getElementById("rules-ticker-progress");
+        if (bar) { bar.classList.remove("animating"); bar.style.transform = "scaleX(0)"; }
+      }
+
+      function startRulesTicker() {
+        stopRulesTicker();
+        renderRulesTicker();
+        if (isAnyModalOpen() || state.activeTab !== "calendar") return;
+        var rules = getRulesList();
+        if (rules.length <= 1) return;
+
+        rulesTimerId = setInterval(function () {
+          if (isAnyModalOpen() || state.activeTab !== "calendar") return;
+          var list = getRulesList();
+          if (list.length <= 1) return;
+          var textEl = document.getElementById("rules-ticker-text");
+          var nextIdx = (rulesIndex + 1) % list.length;
+          if (textEl) {
+            textEl.classList.add("is-swapping");
+            rulesSwapTimeoutId = setTimeout(function () {
+              if (isAnyModalOpen() || state.activeTab !== "calendar") {
+                textEl.classList.remove("is-swapping");
+                return;
+              }
+              rulesIndex = nextIdx;
+              renderRulesTicker();
+              requestAnimationFrame(function () { textEl.classList.remove("is-swapping"); });
+            }, 180);
+          } else {
+            rulesIndex = nextIdx;
+            renderRulesTicker();
+          }
+        }, 3000);
+      }
+
+      function syncRulesTickerState() {
+        if (isAnyModalOpen() || state.activeTab !== "calendar") stopRulesTicker();
+        else startRulesTicker();
+      }
+
+      function renderRulesModalList() {
+        var box = document.getElementById("rules-list");
+        if (!box) return;
+        var rules = getRulesList();
+        if (!rules.length) {
+          box.innerHTML = '<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">No rules yet. Add one below.</div>';
+          return;
+        }
+        box.innerHTML = rules.map(function (r, idx) {
+          return (
+            '<div class="rule-edit-row">' +
+              '<input type="text" class="input rule-edit-input" value="' + escapeHtml(r) + '" />' +
+              '<button type="button" data-rule-del="' + idx + '" style="background:0;border:0;color:var(--red);font-size:20px;font-weight:800;cursor:pointer;padding:0 4px;">&times;</button>' +
+            '</div>'
+          );
+        }).join("");
+      }
+
+      function collectRulesFromModal() {
+        var next = [];
+        document.querySelectorAll("#rules-list .rule-edit-input").forEach(function (inp) {
+          var v = String(inp.value || "").trim();
+          if (v) next.push(v);
+        });
+        return next;
+      }
+
+      function openTradeModal(dateKey) {
+        activeDateKey = dateKey;
+        var titleEl = document.getElementById("trade-modal-date");
+        if (titleEl) titleEl.textContent = dateKey;
+        var rInp = document.getElementById("trade-r-input");
+        var negTick = document.getElementById("trade-neg-tick");
+        var nInp = document.getElementById("trade-note");
+        if (rInp) rInp.value = "";
+        if (negTick) negTick.checked = false;
+        if (nInp) nInp.value = "";
+        renderTradeModalList();
+        openModal("trade-modal");
+      }
+
+      function renderTradeModalList() {
+        var box = document.getElementById("trade-modal-list");
+        var prevBox = document.getElementById("trade-media-preview");
+        if (!box || !prevBox || !activeDateKey) return;
+
+        var trades = getDayTrades(activeDateKey);
+        if (!trades.length) {
+          box.innerHTML = '<div style="font-size:12px;color:var(--muted);">No trades logged for this day.</div>';
+        } else {
+          box.innerHTML = trades.map(function (t, i) {
+            return (
+              '<div class="list-item">' +
+                '<div><strong>' + formatR(t.r) + '</strong>' + (t.note ? ' <span style="color:var(--muted);font-size:12px;">' + escapeHtml(t.note) + '</span>' : '') + '</div>' +
+                '<button type="button" data-del-trade="' + i + '" style="background:0;border:0;color:var(--red);font-size:18px;font-weight:800;cursor:pointer;">&times;</button>' +
+              '</div>'
+            );
+          }).join("");
+        }
+
+        var mediaIds = state.cal.trades[activeDateKey + "_media"] || [];
+        if (!Array.isArray(mediaIds) || !mediaIds.length) {
+          prevBox.innerHTML = "";
+          return;
+        }
+        prevBox.innerHTML = "";
+        mediaIds.forEach(function (id) {
+          getMediaItem(id).then(function (rec) {
+            if (!rec) return;
+            var wrap = document.createElement("div");
+            wrap.className = "media-thumb";
+            if (rec.type && rec.type.indexOf("video/") === 0) {
+              wrap.innerHTML = '<video src="' + rec.dataUrl + '" muted></video><button type="button" class="media-del" data-del-media="' + id + '">&times;</button>';
+            } else {
+              wrap.innerHTML = '<img src="' + rec.dataUrl + '" alt="Trade media" /><button type="button" class="media-del" data-del-media="' + id + '">&times;</button>';
+            }
+            prevBox.appendChild(wrap);
+          });
+        });
+      }
+
+      /* ====================================================================
+         2. Lot Tab
+         ==================================================================== */
+      function renderLot() {
+        var riskInp = document.getElementById("lot-risk");
+        var slInp = document.getElementById("lot-sl");
+        var pipInp = document.getElementById("lot-pip-val");
+        var resEl = document.getElementById("lot-result");
+        var metaEl = document.getElementById("lot-meta");
+
+        if (riskInp && document.activeElement !== riskInp) riskInp.value = state.lot.risk;
+        if (slInp && document.activeElement !== slInp) slInp.value = state.lot.sl;
+        if (pipInp && document.activeElement !== pipInp) pipInp.value = state.lot.pipVal || "10";
+
+        var risk = parseFloat(state.lot.risk);
+        var sl = parseFloat(state.lot.sl);
+        var pipVal = parseFloat(state.lot.pipVal);
+        if (isNaN(pipVal) || pipVal <= 0) pipVal = 10;
+
+        var lots = (risk > 0 && sl > 0) ? (risk / (sl * pipVal)) : 0;
+        if (resEl) resEl.textContent = lots.toFixed(2);
+        if (metaEl) metaEl.textContent = "Risk \u00f7 (SL \u00d7 " + pipVal + " pip value)";
+      }
+
+      /* ====================================================================
+         3. Research Tab
+         ==================================================================== */
+      function getResearchCategories() {
+        var folders = (state.research && Array.isArray(state.research.folders)) ? state.research.folders : [];
+        var merged = RES_BASE_CATEGORIES.slice();
+        folders.forEach(function (f) { if (merged.indexOf(f) === -1) merged.push(f); });
+        return merged;
+      }
+
+      function domainAccentColor(domain) {
+        var palette = ["#7c3aed", "#2563eb", "#0d9488", "#ea580c", "#db2777", "#16a34a", "#4f46e5"];
+        var hash = 0;
+        for (var i = 0; i < domain.length; i++) hash = (hash * 31 + domain.charCodeAt(i)) % 100000;
+        return palette[hash % palette.length];
+      }
+
+      function buildLogoCandidates(site) {
+        var list = [];
+        var cb = site.logoCacheBust ? ("&t=" + site.logoCacheBust) : "";
+        if (site.customLogo) list.push(site.customLogo);
+        var host = extractDomain(site.url);
+        if (host) {
+          list.push("https://www.google.com/s2/favicons?sz=128&domain=" + encodeURIComponent(host) + cb);
+          list.push("https://icons.duckduckgo.com/ip3/" + encodeURIComponent(host) + ".ico");
+          list.push("https://" + host + "/favicon.ico");
+        }
+        return list;
+      }
+
+      function renderResearchLogoBox(site, sizePx) {
+        var host = extractDomain(site.url);
+        var initials = (site.name || host || "?").trim().slice(0, 2).toUpperCase();
+        var bg = domainAccentColor(host || site.name || "app");
+        var candidates = buildLogoCandidates(site);
+        var style = sizePx ? ('style="width:' + sizePx + 'px;height:' + sizePx + 'px;"') : "";
+        var first = candidates.length ? candidates[0] : "";
+
+        if (!first) {
+          return '<div class="res-logo-box" style="' + (sizePx ? "width:" + sizePx + "px;height:" + sizePx + "px;" : "") + 'background:' + bg + ';">' + escapeHtml(initials) + "</div>";
+        }
+
+        return (
+          '<div class="res-logo-box" ' + style + ' data-logo-fallback="' + escapeHtml(initials) + '" data-logo-bg="' + bg + '">' +
+            '<img src="' + escapeHtml(first) + '" alt="' + escapeHtml(site.name) + '" data-srcs="' + escapeHtml(JSON.stringify(candidates)) + '" data-src-idx="0" data-retry="0" />' +
+          "</div>"
+        );
+      }
+
+      function attachLogoCascadeHandlers(container) {
+        if (!container) return;
+        container.querySelectorAll("img[data-srcs]").forEach(function (img) {
+          img.addEventListener("error", function () {
+            var box = img.parentElement;
+            var srcs = [];
+            try { srcs = JSON.parse(img.getAttribute("data-srcs") || "[]"); } catch (e) {}
+            var idx = parseInt(img.getAttribute("data-src-idx") || "0", 10);
+            var retry = parseInt(img.getAttribute("data-retry") || "0", 10);
+
+            if (retry < 1 && srcs[idx]) {
+              img.setAttribute("data-retry", String(retry + 1));
+              var sep = srcs[idx].indexOf("?") === -1 ? "?" : "&";
+              img.src = srcs[idx] + sep + "r=" + Date.now();
+              return;
+            }
+            var nextIdx = idx + 1;
+            if (nextIdx < srcs.length) {
+              img.setAttribute("data-src-idx", String(nextIdx));
+              img.setAttribute("data-retry", "0");
+              img.src = srcs[nextIdx];
+              return;
+            }
+            if (box) {
+              box.style.background = box.getAttribute("data-logo-bg") || "#7c3aed";
+              box.textContent = box.getAttribute("data-logo-fallback") || "?";
+            }
+          });
+        });
+      }
+
+      function renderResearchPills() {
+        var box = document.getElementById("res-pills");
+        if (!box) return;
+        var cats = ["All"].concat(getResearchCategories());
+        if (cats.indexOf(resFilter) === -1) resFilter = "All";
+        box.innerHTML = cats.map(function (c) {
+          return '<button type="button" class="res-pill' + (resFilter === c ? " active" : "") + '" data-res-filter="' + escapeHtml(c) + '">' + escapeHtml(c) + "</button>";
+        }).join("");
+      }
+
+      function renderResearch() {
+        renderResearchPills();
+        var editBtn = document.getElementById("res-edit-toggle");
+        if (editBtn) editBtn.classList.toggle("active", resEditMode);
+
+        var contentEl = document.getElementById("res-content");
+        if (!contentEl) return;
+
+        var folders = (state.research && Array.isArray(state.research.folders)) ? state.research.folders : [];
+        var sites = (state.research && Array.isArray(state.research.sites)) ? state.research.sites : [];
+        var q = String(resSearch || "").trim().toLowerCase();
+
+        var filteredSites = sites.filter(function (s) {
+          var matchCat = resFilter === "All" || s.category === resFilter;
+          var matchQ = !q ||
+            s.name.toLowerCase().indexOf(q) !== -1 ||
+            s.url.toLowerCase().indexOf(q) !== -1 ||
+            s.category.toLowerCase().indexOf(q) !== -1;
+          return matchCat && matchQ;
+        });
+
+        if (!sites.length && !folders.length) {
+          contentEl.innerHTML =
+            '<div class="card" style="text-align:center;padding:26px 14px;color:var(--muted);">' +
+              '<div style="font-size:15px;font-weight:800;color:var(--text);margin-bottom:4px;">Research Hub is Empty</div>' +
+              '<div style="font-size:12px;">Tap + Add Website or + New Folder to build your watchlist.</div>' +
+            "</div>";
+          return;
+        }
+
+        var groups = [];
+        getResearchCategories().forEach(function (cat) {
+          var catSites = filteredSites.filter(function (s) { return s.category === cat; });
+          var isCustomFolder = folders.indexOf(cat) !== -1;
+          var matchFolderQuery = !q || cat.toLowerCase().indexOf(q) !== -1;
+          var showGroup = (resFilter === "All" || resFilter === cat) &&
+            (catSites.length > 0 || (resEditMode && isCustomFolder && matchFolderQuery));
+          if (showGroup) groups.push({ name: cat, sites: catSites, isCustomFolder: isCustomFolder });
+        });
+
+        if (!groups.length) {
+          contentEl.innerHTML = '<div class="card" style="text-align:center;padding:20px;color:var(--muted);font-size:13px;">No matching websites or folders.</div>';
+          return;
+        }
+
+        contentEl.innerHTML = groups.map(function (g) {
+          var delFolderHtml = (resEditMode && g.isCustomFolder)
+            ? '<button type="button" class="res-mini-btn del" data-res-folder-del="' + escapeHtml(g.name) + '">Delete Folder</button>'
+            : "";
+
+          var cardsHtml = g.sites.map(function (site) {
+            var editActions = resEditMode
+              ? '<div class="res-edit-actions">' +
+                  '<button type="button" class="res-mini-btn" data-res-site-edit="' + site.id + '">Edit</button>' +
+                  '<button type="button" class="res-mini-btn" data-res-site-refresh="' + site.id + '">Logo</button>' +
+                  '<button type="button" class="res-mini-btn del" data-res-site-del="' + site.id + '">&times;</button>' +
+                "</div>"
+              : "";
+
+            return (
+              '<div class="res-site-card' + (resEditMode ? " edit-mode" : "") + '" data-res-site-open="' + site.id + '">' +
+                renderResearchLogoBox(site, 54) +
+                '<div class="res-site-name">' + escapeHtml(site.name) + "</div>" +
+                editActions +
+              "</div>"
+            );
+          }).join("");
+
+          return (
+            '<div class="res-group">' +
+              '<div class="res-group-head">' +
+                '<div class="res-group-title"><span class="res-group-bar"></span>' + escapeHtml(g.name) + "</div>" +
+                delFolderHtml +
+              "</div>" +
+              '<div class="res-grid">' + cardsHtml + "</div>" +
+            "</div>"
+          );
+        }).join("");
+
+        attachLogoCascadeHandlers(contentEl);
+      }
+
+      function updateResearchLogoPreview() {
+        var prev = document.getElementById("res-site-logo-preview");
+        if (!prev) return;
+        var nameVal = ((document.getElementById("res-site-name") || {}).value || "").trim();
+        var urlVal = normalizeResearchUrl(((document.getElementById("res-site-url") || {}).value || "").trim());
+        var logoUrlVal = ((document.getElementById("res-site-logo-url") || {}).value || "").trim();
+        var previewSite = {
+          id: "preview",
+          name: nameVal || extractDomain(urlVal) || "Site",
+          url: urlVal,
+          customLogo: pendingCustomLogoDataUrl || logoUrlVal,
+          logoCacheBust: 0
+        };
+        prev.innerHTML = renderResearchLogoBox(previewSite, 42) + "<span>Auto-fetched logo cascade + custom fallback</span>";
+        attachLogoCascadeHandlers(prev);
+      }
+
+      function openResearchSiteModal(siteId) {
+        editingSiteId = siteId || null;
+        pendingCustomLogoDataUrl = "";
+        var sel = document.getElementById("res-site-category");
+        var cats = getResearchCategories();
+        if (sel) {
+          sel.innerHTML = cats.map(function (c) {
+            return '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + "</option>";
+          }).join("");
+        }
+
+        var nameInp = document.getElementById("res-site-name");
+        var urlInp = document.getElementById("res-site-url");
+        var logoInp = document.getElementById("res-site-logo-url");
+        var titleEl = document.getElementById("res-site-modal-title");
+
+        if (editingSiteId) {
+          var existing = state.research.sites.find(function (s) { return s.id === editingSiteId; });
+          if (existing) {
+            if (titleEl) titleEl.textContent = "Edit Website";
+            if (nameInp) nameInp.value = existing.name;
+            if (urlInp) urlInp.value = existing.url;
+            if (sel) sel.value = existing.category;
+            if (logoInp) logoInp.value = existing.customLogo && existing.customLogo.indexOf("data:") !== 0 ? existing.customLogo : "";
+            if (existing.customLogo && existing.customLogo.indexOf("data:") === 0) pendingCustomLogoDataUrl = existing.customLogo;
+          }
+        } else {
+          if (titleEl) titleEl.textContent = "Add Website";
+          if (nameInp) nameInp.value = "";
+          if (urlInp) urlInp.value = "";
+          if (sel) sel.value = resFilter !== "All" ? resFilter : "Research";
+          if (logoInp) logoInp.value = "";
+        }
+
+        updateResearchLogoPreview();
+        openModal("res-site-modal");
+      }
+
+      /* ====================================================================
+         4. Plan Tab (5s Motivation Bar + 5 Checklists)
+         ==================================================================== */
+      function getMotivationLines() {
+        if (!state.plan || !Array.isArray(state.plan.motivation)) {
+          state.plan = {
+            motivation: DEFAULT_MOTIVATIONS.slice(),
+            sections: { yearly: [], monthly: [], wishlist: [], skill: [], achievements: [] }
+          };
+        }
+        return state.plan.motivation;
+      }
+
+      function restartMotivationProgress() {
+        var bar = document.getElementById("plan-mot-progress");
+        if (!bar) return;
+        if (motRafId) { cancelAnimationFrame(motRafId); motRafId = null; }
+        bar.classList.remove("animating");
+        bar.style.transform = "scaleX(0)";
+        if (isAnyModalOpen() || state.activeTab !== "plan" || getMotivationLines().length <= 1) return;
+
+        motRafId = requestAnimationFrame(function () {
+          motRafId = requestAnimationFrame(function () {
+            bar.style.transform = "";
+            bar.classList.add("animating");
+            motRafId = null;
+          });
+        });
+      }
+
+      function renderMotivationBar() {
+        var lines = getMotivationLines();
+        var textEl = document.getElementById("plan-mot-text");
+        var badgeEl = document.getElementById("plan-mot-badge");
+        if (!textEl || !badgeEl) return;
+
+        if (!lines.length) {
+          textEl.textContent = "Tap to add motivation lines.";
+          textEl.classList.remove("is-swapping");
+          badgeEl.textContent = "0/0";
+          restartMotivationProgress();
+          return;
+        }
+        if (motIndex >= lines.length) motIndex = 0;
+        textEl.textContent = lines[motIndex];
+        badgeEl.textContent = (motIndex + 1) + "/" + lines.length;
+        restartMotivationProgress();
+      }
+
+      function stopMotivationTicker() {
+        if (motTimerId) { clearInterval(motTimerId); motTimerId = null; }
+        if (motSwapTimeoutId) { clearTimeout(motSwapTimeoutId); motSwapTimeoutId = null; }
+        if (motRafId) { cancelAnimationFrame(motRafId); motRafId = null; }
+        var textEl = document.getElementById("plan-mot-text");
+        if (textEl) textEl.classList.remove("is-swapping");
+        var bar = document.getElementById("plan-mot-progress");
+        if (bar) { bar.classList.remove("animating"); bar.style.transform = "scaleX(0)"; }
+      }
+
+      function startMotivationTicker() {
+        stopMotivationTicker();
+        renderMotivationBar();
+        if (isAnyModalOpen() || state.activeTab !== "plan") return;
+        var lines = getMotivationLines();
+        if (lines.length <= 1) return;
+
+        motTimerId = setInterval(function () {
+          if (isAnyModalOpen() || state.activeTab !== "plan") return;
+          var list = getMotivationLines();
+          if (list.length <= 1) return;
+          var textEl = document.getElementById("plan-mot-text");
+          var nextIdx = (motIndex + 1) % list.length;
+          if (textEl) {
+            textEl.classList.add("is-swapping");
+            motSwapTimeoutId = setTimeout(function () {
+              if (isAnyModalOpen() || state.activeTab !== "plan") {
+                textEl.classList.remove("is-swapping");
+                return;
+              }
+              motIndex = nextIdx;
+              renderMotivationBar();
+              requestAnimationFrame(function () { textEl.classList.remove("is-swapping"); });
+            }, 220);
+          } else {
+            motIndex = nextIdx;
+            renderMotivationBar();
+          }
+        }, 5000);
+      }
+
+      function syncMotivationTickerState() {
+        if (isAnyModalOpen() || state.activeTab !== "plan") stopMotivationTicker();
+        else startMotivationTicker();
+      }
+
+      function renderPlan() {
+        renderMotivationBar();
+        var box = document.getElementById("plan-sections");
+        if (!box) return;
+
+        if (!state.plan || !state.plan.sections) {
+          state.plan = {
+            motivation: DEFAULT_MOTIVATIONS.slice(),
+            sections: { yearly: [], monthly: [], wishlist: [], skill: [], achievements: [] }
+          };
+        }
+
+        box.innerHTML = DEFAULT_PLAN_SECTIONS.map(function (sec) {
+          var items = Array.isArray(state.plan.sections[sec.key]) ? state.plan.sections[sec.key] : [];
+          var doneCount = items.filter(function (it) { return it.done; }).length;
+
+          var itemsHtml = items.length
+            ? items.map(function (it) {
+                return (
+                  '<div class="plan-check-item">' +
+                    '<label class="plan-check-label' + (it.done ? " done" : "") + '">' +
+                      '<input type="checkbox" data-plan-toggle="' + sec.key + ":" + it.id + '"' + (it.done ? " checked" : "") + " />" +
+                      "<span>" + escapeHtml(it.text) + "</span>" +
+                    "</label>" +
+                    '<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">' +
+                      '<button type="button" class="res-mini-btn" data-plan-edit="' + sec.key + ":" + it.id + '">Edit</button>' +
+                      '<button type="button" class="res-mini-btn del" data-plan-del="' + sec.key + ":" + it.id + '">&times;</button>' +
+                    "</div>" +
+                  "</div>"
+                );
+              }).join("")
+            : '<div style="font-size:12px;color:var(--muted);">No items yet.</div>';
+
+          return (
+            '<div class="plan-section-card">' +
+              '<div class="plan-section-head">' +
+                '<div class="plan-section-title">' +
+                  '<span class="res-group-bar"></span>' +
+                  "<span>" + escapeHtml(sec.title) + "</span>" +
+                  '<span class="plan-section-count">' + doneCount + "/" + items.length + "</span>" +
+                "</div>" +
+                '<button type="button" class="btn btn-primary btn-sm" data-plan-add="' + sec.key + '">+ Add</button>' +
+              "</div>" +
+              itemsHtml +
+            "</div>"
+          );
+        }).join("");
+      }
+
+      function openPlanItemModal(sectionKey, itemId) {
+        var sec = DEFAULT_PLAN_SECTIONS.find(function (s) { return s.key === sectionKey; });
+        if (!sec) return;
+        activePlanSection = sectionKey;
+        editingPlanItemId = itemId || null;
+
+        var secLbl = document.getElementById("plan-item-section-label");
+        var titleEl = document.getElementById("plan-item-modal-title");
+        var inp = document.getElementById("plan-item-input");
+
+        if (secLbl) secLbl.textContent = sec.title.toUpperCase();
+        if (titleEl) titleEl.textContent = editingPlanItemId ? "Edit Item" : "Add Item";
+        if (inp) {
+          inp.value = "";
+          if (editingPlanItemId && state.plan.sections[sectionKey]) {
+            var found = state.plan.sections[sectionKey].find(function (x) { return x.id === editingPlanItemId; });
+            if (found) inp.value = found.text;
+          }
+        }
+        openModal("plan-item-modal");
+      }
+
+      function renderMotivationModalList() {
+        var box = document.getElementById("plan-mot-list");
+        if (!box) return;
+        var lines = getMotivationLines();
+        if (!lines.length) {
+          box.innerHTML = '<div style="font-size:12px;color:var(--muted);">No motivation lines yet.</div>';
+          return;
+        }
+        box.innerHTML = lines.map(function (line, idx) {
+          return (
+            '<div class="rule-edit-row">' +
+              '<input type="text" class="input plan-mot-edit-input" value="' + escapeHtml(line) + '" />' +
+              '<button type="button" data-mot-del="' + idx + '" style="background:0;border:0;color:var(--red);font-size:20px;font-weight:800;cursor:pointer;padding:0 4px;">&times;</button>' +
+            "</div>"
+          );
+        }).join("");
+      }
+
+      function collectMotivationFromModal() {
+        var next = [];
+        document.querySelectorAll("#plan-mot-list .plan-mot-edit-input").forEach(function (inp) {
+          var v = String(inp.value || "").trim();
+          if (v) next.push(v);
+        });
+        return next;
+      }
+
+      /* ====================================================================
+         5. Compounding Tab
+         ==================================================================== */
+      function formatMoney(n) {
+        return (Number(n) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function renderCompound() {
+        var startInp = document.getElementById("cmp-start");
+        var rateInp = document.getElementById("cmp-rate");
+        var stepsInp = document.getElementById("cmp-steps");
+        var resultsBox = document.getElementById("cmp-results");
+
+        if (startInp && document.activeElement !== startInp) startInp.value = state.compound.start;
+        if (rateInp && document.activeElement !== rateInp) rateInp.value = state.compound.rate;
+        if (stepsInp && document.activeElement !== stepsInp) stepsInp.value = state.compound.steps;
+
+        if (!compoundCalculated) {
+          if (resultsBox) resultsBox.style.display = "none";
+          return;
+        }
+
+        var principal = parseFloat(state.compound.start);
+        var ratePct = parseFloat(state.compound.rate);
+        var days = parseInt(state.compound.steps, 10);
+
+        if (isNaN(principal) || principal <= 0 || isNaN(ratePct) || isNaN(days) || days <= 0) {
+          if (resultsBox) resultsBox.style.display = "none";
+          return;
+        }
+
+        var cappedDays = Math.min(days, 3650);
+        var curStart = principal;
+        var lastInterest = 0;
+        var rowsHtml = "";
+
+        for (var d = 1; d <= cappedDays; d++) {
+          var interest = curStart * (ratePct / 100);
+          var endBal = curStart + interest;
+          lastInterest = interest;
+          rowsHtml +=
+            "<tr>" +
+              "<td>" + d + "</td>" +
+              "<td>" + formatMoney(curStart) + "</td>" +
+              "<td>" + formatMoney(interest) + "</td>" +
+              "<td>" + formatMoney(endBal) + "</td>" +
+            "</tr>";
+          curStart = endBal;
+        }
+
+        var finalBal = curStart;
+        var totalInterest = finalBal - principal;
+        var totalGrowthPct = (totalInterest / principal) * 100;
+
+        var finalEl = document.getElementById("cmp-final");
+        var intEl = document.getElementById("cmp-interest");
+        var growthEl = document.getElementById("cmp-growth");
+        var lastIntEl = document.getElementById("cmp-last-interest");
+        var tbody = document.getElementById("cmp-schedule-body");
+
+        if (finalEl) finalEl.textContent = formatMoney(finalBal);
+        if (intEl) intEl.textContent = formatMoney(totalInterest);
+        if (growthEl) growthEl.textContent = totalGrowthPct.toFixed(2) + "%";
+        if (lastIntEl) lastIntEl.textContent = formatMoney(lastInterest);
+        if (tbody) tbody.innerHTML = rowsHtml;
+        if (resultsBox) resultsBox.style.display = "block";
+      }
+
+      /* ====================================================================
+         6. Alarm Tab (Vibration-Only Engine, No Audio / No Ringtone)
+         ==================================================================== */
+      var STRONG_VIB_PATTERN = [700, 150, 700, 150, 900, 200, 700];
+
+      function triggerStrongVibrationOnce() {
+        try {
+          if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+            navigator.vibrate(STRONG_VIB_PATTERN);
+          }
+        } catch (e) {}
+      }
+
+      function stopVibrationEngine() {
+        if (alarmVibLoopId) { clearInterval(alarmVibLoopId); alarmVibLoopId = null; }
+        if (alarmAutoStopId) { clearTimeout(alarmAutoStopId); alarmAutoStopId = null; }
+        try {
+          if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+            navigator.vibrate(0);
+          }
+        } catch (e) {}
+      }
+
+      function dismissAlarmAlert() {
+        activeAlertAlarm = null;
+        stopVibrationEngine();
+        var overlay = document.getElementById("alarm-alert-overlay");
+        if (overlay) overlay.classList.remove("open");
+        syncRulesTickerState();
+        syncMotivationTickerState();
+      }
+
+      function triggerAlarmVibrationAlert(alarm, slotLabel) {
+        activeAlertAlarm = alarm || { name: "Alarm", vibMode: "custom", vibSec: 2 };
+        stopVibrationEngine();
+
+        var overlay = document.getElementById("alarm-alert-overlay");
+        var nameEl = document.getElementById("alarm-alert-name");
+        var metaEl = document.getElementById("alarm-alert-meta");
+        if (nameEl) nameEl.textContent = activeAlertAlarm.name || "Alarm";
+        if (metaEl) {
+          var vibDesc = activeAlertAlarm.vibMode === "nolimit"
+            ? "No Limit strong vibration"
+            : ((activeAlertAlarm.vibSec || 2) + "s strong vibration");
+          metaEl.textContent = (slotLabel ? slotLabel + " · " : "") + vibDesc;
+        }
+        if (overlay) overlay.classList.add("open");
+        syncRulesTickerState();
+        syncMotivationTickerState();
+
+        triggerStrongVibrationOnce();
+        alarmVibLoopId = setInterval(triggerStrongVibrationOnce, 2200);
+
+        if (activeAlertAlarm.vibMode !== "nolimit") {
+          var sec = Math.max(1, parseInt(activeAlertAlarm.vibSec, 10) || 2);
+          alarmAutoStopId = setTimeout(function () {
+            stopVibrationEngine();
+          }, sec * 1000);
+        }
+      }
+
+      function getCurrentMonIndex(now) {
+        return (now.getDay() + 6) % 7;
+      }
+
+      function getCurrentHHMM(now) {
+        return String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+      }
+
+      function getCurrentDateISO(now) {
+        return now.getFullYear() + "-" +
+          String(now.getMonth() + 1).padStart(2, "0") + "-" +
+          String(now.getDate()).padStart(2, "0");
+      }
+
+      function pollScheduledAlarms() {
+        if (activeAlertAlarm) return;
+        var now = new Date();
+        var monIdx = getCurrentMonIndex(now);
+        var hhmm = getCurrentHHMM(now);
+        var dateIso = getCurrentDateISO(now);
+        var alarms = Array.isArray(state.alarms) ? state.alarms : [];
+
+        for (var i = 0; i < alarms.length; i++) {
+          var a = alarms[i];
+          if (!a || !a.enabled) continue;
+          var dayMatch = a.type === "date"
+            ? (a.date === dateIso)
+            : (Array.isArray(a.days) && a.days.indexOf(monIdx) !== -1);
+          if (!dayMatch) continue;
+
+          var slots = a.ringMode === "one"
+            ? [a.start]
+            : computeAlarmSlots(a.start, a.end, a.intH, a.intM).map(function (s) {
+                var p = s.split(":");
+                return String(parseInt(p[0], 10) || 0).padStart(2, "0") + ":" + p[1];
+              });
+
+          if (slots.indexOf(hhmm) !== -1) {
+            var fireKey = a.id + "@" + dateIso + "@" + hhmm;
+            if (!alarmFiredSlots[fireKey]) {
+              alarmFiredSlots[fireKey] = true;
+              triggerAlarmVibrationAlert(a, hhmm);
+              break;
+            }
+          }
+        }
+      }
+
+      function startAlarmScheduler() {
+        if (alarmPollTimerId) clearInterval(alarmPollTimerId);
+        alarmPollTimerId = setInterval(pollScheduledAlarms, 5000);
+      }
+
+      function renderDaySelector(containerId, arr) {
+        var box = document.getElementById(containerId);
+        if (!box) return;
+        box.innerHTML = DAY_LABELS.map(function (lbl, idx) {
+          return '<button type="button" class="day-pill' + (arr.indexOf(idx) !== -1 ? " active" : "") + '" data-day="' + idx + '">' + lbl + "</button>";
+        }).join("");
+      }
+
+      function computeAlarmSlots(startStr, endStr, intH, intM) {
+        var sp = (startStr || "00:00").split(":");
+        var ep = (endStr || "23:30").split(":");
+        var startMin = (parseInt(sp[0], 10) || 0) * 60 + (parseInt(sp[1], 10) || 0);
+        var endMin = (parseInt(ep[0], 10) || 0) * 60 + (parseInt(ep[1], 10) || 0);
+        var step = (parseInt(intH, 10) || 0) * 60 + (parseInt(intM, 10) || 0);
+        if (step <= 0) step = 30;
+        if (endMin < startMin) endMin += 1440;
+
+        var slots = [];
+        for (var cur = startMin; cur <= endMin && slots.length < 288; cur += step) {
+          var m = cur % 1440;
+          slots.push(Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"));
+        }
+        return slots;
+      }
+
+      function renderAlarmPreview() {
+        var box = document.getElementById("alarm-preview-list");
+        if (!box) return;
+        var s = (document.getElementById("alarm-start") || {}).value || "00:00";
+        var e = (document.getElementById("alarm-end") || {}).value || "23:30";
+        var ih = (document.getElementById("alarm-int-h") || {}).value || "0";
+        var im = (document.getElementById("alarm-int-m") || {}).value || "30";
+        var slots = alarmRingMode === "one" ? [s] : computeAlarmSlots(s, e, ih, im);
+        box.innerHTML = slots.map(function (t, i) { return "<div>#" + (i + 1) + " " + t + "</div>"; }).join("");
+      }
+
+      function renderAlarms() {
+        var listEl = document.getElementById("alarm-list");
+        var nextEl = document.getElementById("alarm-next-label");
+        var alarms = Array.isArray(state.alarms) ? state.alarms : [];
+
+        var active = alarms.filter(function (a) { return a.enabled; });
+        if (nextEl) nextEl.textContent = active.length ? (active[0].name + " \u00b7 " + active[0].start) : "None";
+        if (!listEl) return;
+
+        if (!alarms.length) {
+          listEl.innerHTML = '<div class="card" style="color:var(--muted);font-size:13px;">No alarms set. Tap + New Alarm to create one.</div>';
+          return;
+        }
+
+        listEl.innerHTML = alarms.map(function (a) {
+          var daysText = a.type === "date" ? (a.date || "Date") : a.days.map(function (d) { return DAY_LABELS[d]; }).join(", ");
+          var vibText = a.vibMode === "nolimit" ? "No Limit vib" : (a.vibSec + "s vib");
+          return (
+            '<div class="list-item">' +
+              "<div>" +
+                '<div style="font-weight:800;">' + escapeHtml(a.name) + ' <span style="color:var(--muted);font-size:12px;">' + escapeHtml(a.start) + "</span></div>" +
+                "<div>" +
+                  '<span class="pill-tag">' + escapeHtml(daysText) + "</span>" +
+                  '<span class="pill-tag">' + (a.ringMode === "one" ? "One time" : "Repeat") + "</span>" +
+                  '<span class="pill-tag">' + escapeHtml(vibText) + "</span>" +
+                "</div>" +
+              "</div>" +
+              '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">' +
+                '<button type="button" class="btn btn-sm" data-alarm-test="' + a.id + '">Vibrate</button>' +
+                '<button type="button" class="switch" data-alarm-toggle="' + a.id + '" aria-checked="' + (a.enabled ? "true" : "false") + '"></button>' +
+                '<button type="button" data-alarm-del="' + a.id + '" style="background:0;border:0;color:var(--red);font-size:20px;font-weight:800;cursor:pointer;">&times;</button>' +
+              "</div>" +
+            "</div>"
+          );
+        }).join("");
+      }
+
+      /* ====================================================================
+         7. Block Tab (Per-Window Message & Pitch-Black #000000 Screen)
+         ==================================================================== */
+      function parseHHMMToMinutes(str) {
+        var parts = String(str || "00:00").split(":");
+        return (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0);
+      }
+
+      function isWindowActiveNow(win, now) {
+        if (!win || win.enabled === false) return false;
+        var monIdx = getCurrentMonIndex(now);
+        if (Array.isArray(win.days) && win.days.length && win.days.indexOf(monIdx) === -1) return false;
+        var curMin = now.getHours() * 60 + now.getMinutes();
+        var startMin = parseHHMMToMinutes(win.start);
+        var endMin = parseHHMMToMinutes(win.end);
+        if (startMin === endMin) return true;
+        if (endMin > startMin) return curMin >= startMin && curMin <= endMin;
+        return curMin >= startMin || curMin <= endMin;
+      }
+
+      function findActiveBlockWindow(app) {
+        if (!app || !app.blocked) return null;
+        var now = new Date();
+        var wins = Array.isArray(app.windows) ? app.windows : [];
+        for (var i = 0; i < wins.length; i++) {
+          if (isWindowActiveNow(wins[i], now)) return wins[i];
+        }
+        return null;
+      }
+
+      function openBlackoutScreen(message) {
+        var overlay = document.getElementById("blackout-overlay");
+        var msgEl = document.getElementById("blackout-message");
+        if (msgEl) msgEl.textContent = String(message || "Blocked.");
+        if (overlay) overlay.classList.add("open");
+        syncRulesTickerState();
+        syncMotivationTickerState();
+      }
+
+      function closeBlackoutScreen() {
+        if (blackoutHoldTimerId) { clearTimeout(blackoutHoldTimerId); blackoutHoldTimerId = null; }
+        var overlay = document.getElementById("blackout-overlay");
+        if (overlay) overlay.classList.remove("open");
+        syncRulesTickerState();
+        syncMotivationTickerState();
+      }
+
+      function renderBlock() {
+        var box = document.getElementById("block-apps-list");
+        if (!box) return;
+        var apps = (state.block && Array.isArray(state.block.apps)) ? state.block.apps : [];
+
+        if (!apps.length) {
+          box.innerHTML = '<div class="card" style="color:var(--muted);font-size:13px;">No apps added yet. Tap + Add App to schedule blocking windows.</div>';
+          return;
+        }
+
+        box.innerHTML = apps.map(function (app) {
+          var wins = Array.isArray(app.windows) ? app.windows : [];
+          var activeWin = findActiveBlockWindow(app);
+          var winPills = wins.length
+            ? wins.map(function (w) {
+                var isNow = activeWin && activeWin.id === w.id;
+                return '<span class="pill-tag">' + escapeHtml(w.start) + "-" + escapeHtml(w.end) + (isNow ? " (ACTIVE)" : (w.enabled ? "" : " (off)")) + "</span>";
+              }).join("")
+            : '<span style="font-size:11px;color:var(--muted);">No windows</span>';
+
+          return (
+            '<div class="card">' +
+              '<div class="row" style="flex-wrap:wrap;">' +
+                "<div>" +
+                  '<div style="font-weight:800;font-size:15px;">' + escapeHtml(app.name) + "</div>" +
+                  '<div style="margin-top:4px;">' + winPills + "</div>" +
+                "</div>" +
+                '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                  '<button type="button" class="btn btn-sm" data-app-open="' + app.id + '">Open App</button>' +
+                  '<button type="button" class="btn btn-sm" data-app-windows="' + app.id + '">Windows (' + wins.length + ")</button>" +
+                  '<button type="button" class="switch" data-app-toggle="' + app.id + '" aria-checked="' + (app.blocked ? "true" : "false") + '"></button>' +
+                  '<button type="button" data-app-del="' + app.id + '" style="background:0;border:0;color:var(--red);font-size:20px;font-weight:800;cursor:pointer;">&times;</button>' +
+                "</div>" +
+              "</div>" +
+            "</div>"
+          );
+        }).join("");
+      }
+
+      function openAppWindowsModal(appId) {
+        var app = state.block.apps.find(function (a) { return a.id === appId; });
+        if (!app) return;
+        activeBlockAppId = appId;
+        var titleEl = document.getElementById("app-windows-title");
+        if (titleEl) titleEl.textContent = app.name;
+        var msgInp = document.getElementById("win-message");
+        if (msgInp) msgInp.value = "";
+        winDays = [0, 1, 2, 3, 4];
+        renderDaySelector("win-days", winDays);
+        renderAppWindowsList(app);
+        openModal("app-windows-modal");
+      }
+
+      function renderAppWindowsList(app) {
+        var box = document.getElementById("app-windows-list");
+        if (!box) return;
+        var wins = Array.isArray(app.windows) ? app.windows : [];
+        if (!wins.length) {
+          box.innerHTML = '<div style="font-size:12px;color:var(--muted);">No windows for this app yet.</div>';
+          return;
+        }
+        box.innerHTML = wins.map(function (w) {
+          var dTxt = (w.days || []).map(function (d) { return DAY_LABELS[d]; }).join(", ");
+          return (
+            '<div class="list-item">' +
+              '<div style="min-width:0;flex:1;">' +
+                "<strong>" + escapeHtml(w.start) + " - " + escapeHtml(w.end) + "</strong>" +
+                '<div style="font-size:11px;color:var(--muted);">' + escapeHtml(dTxt) + "</div>" +
+                '<input type="text" class="input" data-win-msg="' + w.id + '" value="' + escapeHtml(w.message || "") + '" placeholder="Block screen message..." style="margin-top:6px;padding:7px 9px;font-size:12px;" />' +
+              "</div>" +
+              '<div style="display:flex;align-items:center;gap:8px;">' +
+                '<button type="button" class="switch" data-win-toggle="' + w.id + '" aria-checked="' + (w.enabled ? "true" : "false") + '"></button>' +
+                '<button type="button" data-win-del="' + w.id + '" style="background:0;border:0;color:var(--red);font-size:18px;font-weight:800;cursor:pointer;">&times;</button>' +
+              "</div>" +
+            "</div>"
+          );
+        }).join("");
+      }
+
+      /* ====================================================================
+         Event Bindings (Guarded by eventsBound)
+         ==================================================================== */
+      function bindEvents() {
+        if (eventsBound) return;
+        eventsBound = true;
+
+        var tabBar = document.querySelector(".tab-bar");
+        if (tabBar) {
+          tabBar.addEventListener("click", function (e) {
+            var target = e.target && e.target.closest ? e.target.closest(".tab-btn[data-tab]") : null;
+            if (!target) return;
+            e.preventDefault();
+            setActiveTab(target.getAttribute("data-tab"));
+          });
+        }
+
+        document.querySelectorAll(".modal-backdrop").forEach(function (backdrop) {
+          backdrop.addEventListener("click", function (e) {
+            if (e.target === backdrop) {
+              backdrop.classList.remove("open");
+              syncRulesTickerState();
+              syncMotivationTickerState();
+            }
+          });
+        });
+
+        // Calendar navigation
+        var prevBtn = document.getElementById("cal-prev");
+        if (prevBtn) prevBtn.addEventListener("click", function () {
+          state.cal.month -= 1;
+          if (state.cal.month < 0) { state.cal.month = 11; state.cal.year -= 1; }
+          saveState();
+          renderCalendar();
+        });
+
+        var nextBtn = document.getElementById("cal-next");
+        if (nextBtn) nextBtn.addEventListener("click", function () {
+          state.cal.month += 1;
+          if (state.cal.month > 11) { state.cal.month = 0; state.cal.year += 1; }
+          saveState();
+          renderCalendar();
+        });
+
+        var wkBtn = document.getElementById("cal-weekends-toggle");
+        if (wkBtn) wkBtn.addEventListener("click", function () {
+          state.cal.showWeekends = !state.cal.showWeekends;
+          saveState();
+          renderCalendar();
+        });
+
+        // Rules ticker & modal
+        var rulesBtn = document.getElementById("rules-ticker-btn");
+        if (rulesBtn) rulesBtn.addEventListener("click", function () {
+          renderRulesModalList();
+          var inp = document.getElementById("rule-new-input");
+          if (inp) inp.value = "";
+          openModal("rules-modal");
+        });
+
+        var rulesClose = document.getElementById("rules-close");
+        if (rulesClose) rulesClose.addEventListener("click", function () { closeModal("rules-modal"); });
+
+        var ruleAdd = document.getElementById("rule-add-btn");
+        if (ruleAdd) ruleAdd.addEventListener("click", function () {
+          var inp = document.getElementById("rule-new-input");
+          var val = inp ? String(inp.value || "").trim() : "";
+          if (!val) return;
+          var next = collectRulesFromModal();
+          next.push(val);
+          state.cal.rules = next;
+          saveState();
+          if (inp) inp.value = "";
+          renderRulesModalList();
+          renderRulesTicker();
+        });
+
+        var rulesListEl = document.getElementById("rules-list");
+        if (rulesListEl) rulesListEl.addEventListener("click", function (e) {
+          var del = e.target.closest("[data-rule-del]");
+          if (!del) return;
+          var idx = parseInt(del.getAttribute("data-rule-del"), 10);
+          var next = collectRulesFromModal();
+          if (!isNaN(idx) && next[idx] !== undefined) {
+            next.splice(idx, 1);
+            state.cal.rules = next;
+            if (rulesIndex >= state.cal.rules.length) rulesIndex = 0;
+            saveState();
+            renderRulesModalList();
+            renderRulesTicker();
+          }
+        });
+
+        var rulesSave = document.getElementById("rules-save-btn");
+        if (rulesSave) rulesSave.addEventListener("click", function () {
+          state.cal.rules = collectRulesFromModal();
+          if (rulesIndex >= state.cal.rules.length) rulesIndex = 0;
+          saveState();
+          renderRulesTicker();
+          closeModal("rules-modal");
+        });
+
+        // Day tile & Trade modal
+        var calGrid = document.getElementById("cal-grid");
+        if (calGrid) calGrid.addEventListener("click", function (e) {
+          var tile = e.target.closest("[data-date]");
+          if (tile) openTradeModal(tile.getAttribute("data-date"));
+        });
+
+        var tradeClose = document.getElementById("trade-close");
+        if (tradeClose) tradeClose.addEventListener("click", function () { closeModal("trade-modal"); });
+
+        var tradeSave = document.getElementById("trade-save");
+        if (tradeSave) tradeSave.addEventListener("click", function () {
+          if (!activeDateKey) return;
+          var rInp = document.getElementById("trade-r-input");
+          var negTick = document.getElementById("trade-neg-tick");
+          var nInp = document.getElementById("trade-note");
+          var rawR = parseFloat(rInp ? rInp.value : "");
+          var noteVal = nInp ? nInp.value.trim() : "";
+          var list = getDayTrades(activeDateKey).slice();
+          if (!isNaN(rawR)) {
+            var rVal = (negTick && negTick.checked) ? -Math.abs(rawR) : rawR;
+            list.push({ r: rVal, note: noteVal });
+            state.cal.trades[activeDateKey] = list;
+            saveState();
+          }
+          renderCalendar();
+          closeModal("trade-modal");
+        });
+
+        var tradeListEl = document.getElementById("trade-modal-list");
+        if (tradeListEl) tradeListEl.addEventListener("click", function (e) {
+          var del = e.target.closest("[data-del-trade]");
+          if (!del || !activeDateKey) return;
+          var idx = parseInt(del.getAttribute("data-del-trade"), 10);
+          var list = getDayTrades(activeDateKey).slice();
+          if (!isNaN(idx) && list[idx] !== undefined) {
+            list.splice(idx, 1);
+            state.cal.trades[activeDateKey] = list;
+            saveState();
+            renderTradeModalList();
+            renderCalendar();
+          }
+        });
+
+        var mediaInp = document.getElementById("trade-media-input");
+        if (mediaInp) mediaInp.addEventListener("change", function (e) {
+          if (!activeDateKey || !e.target.files) return;
+          var mKey = activeDateKey + "_media";
+          var ids = Array.isArray(state.cal.trades[mKey]) ? state.cal.trades[mKey].slice() : [];
+          Array.prototype.slice.call(e.target.files).forEach(function (file) {
+            var reader = new FileReader();
+            reader.onload = function () {
+              var id = "m-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
+              saveMediaItem({ id: id, type: file.type, dataUrl: reader.result }).then(function () {
+                ids.push(id);
+                state.cal.trades[mKey] = ids;
+                saveState();
+                renderTradeModalList();
+              });
+            };
+            reader.readAsDataURL(file);
+          });
+          e.target.value = "";
+        });
+
+        var mediaPrev = document.getElementById("trade-media-preview");
+        if (mediaPrev) mediaPrev.addEventListener("click", function (e) {
+          var del = e.target.closest("[data-del-media]");
+          if (del && activeDateKey) {
+            e.stopPropagation();
+            var id = del.getAttribute("data-del-media");
+            var mKey = activeDateKey + "_media";
+            state.cal.trades[mKey] = (state.cal.trades[mKey] || []).filter(function (x) { return x !== id; });
+            saveState();
+            deleteMediaItem(id).then(renderTradeModalList);
+            return;
+          }
+          var thumb = e.target.closest(".media-thumb");
+          if (!thumb) return;
+          var img = thumb.querySelector("img");
+          var vid = thumb.querySelector("video");
+          var lbContent = document.getElementById("lightbox-content");
+          var lb = document.getElementById("lightbox");
+          if (lbContent && lb) {
+            if (vid) lbContent.innerHTML = '<video src="' + vid.src + '" controls autoplay></video>';
+            else if (img) lbContent.innerHTML = '<img src="' + img.src + '" alt="Trade media" />';
+            lb.classList.add("open");
+            syncRulesTickerState();
+            syncMotivationTickerState();
+          }
+        });
+
+        var lbClose = document.getElementById("lightbox-close");
+        if (lbClose) lbClose.addEventListener("click", function () {
+          var lb = document.getElementById("lightbox");
+          if (lb) lb.classList.remove("open");
+          syncRulesTickerState();
+          syncMotivationTickerState();
+        });
+
+        // Goal ring modal
+        var ringBtn = document.getElementById("goal-ring-btn");
+        if (ringBtn) ringBtn.addEventListener("click", function () {
+          activeGoalMonthKey = makeMonthKey(state.cal.year, state.cal.month);
+          var inp = document.getElementById("goal-input");
+          if (inp) inp.value = String(Number(state.cal.goals[activeGoalMonthKey]) || 5);
+          openModal("goal-modal");
+        });
+        var goalClose = document.getElementById("goal-close");
+        if (goalClose) goalClose.addEventListener("click", function () { closeModal("goal-modal"); });
+        var goalSave = document.getElementById("goal-save");
+        if (goalSave) goalSave.addEventListener("click", function () {
+          var inp = document.getElementById("goal-input");
+          var val = parseFloat(inp ? inp.value : "");
+          if (activeGoalMonthKey && val > 0) {
+            state.cal.goals[activeGoalMonthKey] = val;
+            saveState();
+            renderCalendar();
+          }
+          closeModal("goal-modal");
+        });
+
+        // Lot events
+        ["lot-risk", "lot-sl", "lot-pip-val"].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.addEventListener("input", function () {
+            state.lot.risk = (document.getElementById("lot-risk") || {}).value || "";
+            state.lot.sl = (document.getElementById("lot-sl") || {}).value || "";
+            state.lot.pipVal = (document.getElementById("lot-pip-val") || {}).value || "10";
+            saveState();
+            renderLot();
+          });
+        });
+        var lotClear = document.getElementById("lot-clear");
+        if (lotClear) lotClear.addEventListener("click", function () {
+          state.lot = { risk: "", sl: "", pipVal: "10" };
+          saveState();
+          renderLot();
+        });
+
+        // Research events
+        var resEditToggle = document.getElementById("res-edit-toggle");
+        if (resEditToggle) resEditToggle.addEventListener("click", function () {
+          resEditMode = !resEditMode;
+          renderResearch();
+        });
+
+        var resExportBtn = document.getElementById("res-export-btn");
+        if (resExportBtn) resExportBtn.addEventListener("click", function () {
+          try {
+            var data = JSON.stringify(state.research || { folders: [], sites: [] }, null, 2);
+            var blob = new Blob([data], { type: "application/json" });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement("a");
+            a.href = url;
+            a.download = "research-backup.json";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+          } catch (e) {}
+        });
+
+        var resImportInp = document.getElementById("res-import-input");
+        if (resImportInp) resImportInp.addEventListener("change", function (e) {
+          var file = e.target.files && e.target.files[0];
+          if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function () {
+            try {
+              var parsed = JSON.parse(String(reader.result || "{}"));
+              state.research = {
+                folders: Array.isArray(parsed.folders) ? parsed.folders.map(function (f) { return String(f || "").trim(); }).filter(Boolean) : [],
+                sites: Array.isArray(parsed.sites) ? parsed.sites.map(normalizeResearchSite).filter(Boolean) : []
+              };
+              saveState();
+              renderResearch();
+            } catch (err) {}
+          };
+          reader.readAsText(file);
+          e.target.value = "";
+        });
+
+        var resAddSiteBtn = document.getElementById("res-add-site-btn");
+        if (resAddSiteBtn) resAddSiteBtn.addEventListener("click", function () { openResearchSiteModal(null); });
+
+        var resAddFolderBtn = document.getElementById("res-add-folder-btn");
+        if (resAddFolderBtn) resAddFolderBtn.addEventListener("click", function () {
+          var inp = document.getElementById("res-folder-name");
+          if (inp) inp.value = "";
+          openModal("res-folder-modal");
+        });
+
+        var resFolderClose = document.getElementById("res-folder-close");
+        if (resFolderClose) resFolderClose.addEventListener("click", function () { closeModal("res-folder-modal"); });
+
+        var resFolderSave = document.getElementById("res-folder-save");
+        if (resFolderSave) resFolderSave.addEventListener("click", function () {
+          var inp = document.getElementById("res-folder-name");
+          var name = inp ? inp.value.trim() : "";
+          if (!name) return;
+          if (!Array.isArray(state.research.folders)) state.research.folders = [];
+          if (state.research.folders.indexOf(name) === -1 && RES_BASE_CATEGORIES.indexOf(name) === -1) {
+            state.research.folders.push(name);
+            saveState();
+            renderResearch();
+          }
+          closeModal("res-folder-modal");
+        });
+
+        var resSearchInp = document.getElementById("res-search-input");
+        if (resSearchInp) resSearchInp.addEventListener("input", function () {
+          resSearch = resSearchInp.value || "";
+          renderResearch();
+        });
+
+        var resPillsBox = document.getElementById("res-pills");
+        if (resPillsBox) resPillsBox.addEventListener("click", function (e) {
+          var pill = e.target.closest("[data-res-filter]");
+          if (!pill) return;
+          resFilter = pill.getAttribute("data-res-filter") || "All";
+          renderResearch();
+        });
+
+        var resContentBox = document.getElementById("res-content");
+        if (resContentBox) resContentBox.addEventListener("click", function (e) {
+          var delFolder = e.target.closest("[data-res-folder-del]");
+          if (delFolder) {
+            var fName = delFolder.getAttribute("data-res-folder-del");
+            state.research.folders = state.research.folders.filter(function (f) { return f !== fName; });
+            if (resFilter === fName) resFilter = "All";
+            saveState();
+            renderResearch();
+            return;
+          }
+          var editBtn = e.target.closest("[data-res-site-edit]");
+          if (editBtn) { openResearchSiteModal(editBtn.getAttribute("data-res-site-edit")); return; }
+          var refreshBtn = e.target.closest("[data-res-site-refresh]");
+          if (refreshBtn) {
+            var sid = refreshBtn.getAttribute("data-res-site-refresh");
+            var site = state.research.sites.find(function (s) { return s.id === sid; });
+            if (site) { site.logoCacheBust = Date.now(); saveState(); renderResearch(); }
+            return;
+          }
+          var delSite = e.target.closest("[data-res-site-del]");
+          if (delSite) {
+            var delId = delSite.getAttribute("data-res-site-del");
+            state.research.sites = state.research.sites.filter(function (s) { return s.id !== delId; });
+            saveState();
+            renderResearch();
+            return;
+          }
+          var card = e.target.closest("[data-res-site-open]");
+          if (card && !resEditMode) {
+            var target = state.research.sites.find(function (s) { return s.id === card.getAttribute("data-res-site-open"); });
+            if (target && target.url) window.open(normalizeResearchUrl(target.url), "_blank", "noopener,noreferrer");
+          }
+        });
+
+        var resSiteClose = document.getElementById("res-site-close");
+        if (resSiteClose) resSiteClose.addEventListener("click", function () { closeModal("res-site-modal"); });
+
+        ["res-site-name", "res-site-url", "res-site-logo-url"].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.addEventListener("input", updateResearchLogoPreview);
+        });
+
+        var resLogoFile = document.getElementById("res-site-logo-file");
+        if (resLogoFile) resLogoFile.addEventListener("change", function (e) {
+          var file = e.target.files && e.target.files[0];
+          if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function () {
+            pendingCustomLogoDataUrl = String(reader.result || "");
+            updateResearchLogoPreview();
+          };
+          reader.readAsDataURL(file);
+          e.target.value = "";
+        });
+
+        var resSiteSave = document.getElementById("res-site-save");
+        if (resSiteSave) resSiteSave.addEventListener("click", function () {
+          var url = normalizeResearchUrl(((document.getElementById("res-site-url") || {}).value || "").trim());
+          if (!url) return;
+          var name = ((document.getElementById("res-site-name") || {}).value || "").trim() || extractDomain(url);
+          var category = ((document.getElementById("res-site-category") || {}).value || "Research");
+          var logoUrl = ((document.getElementById("res-site-logo-url") || {}).value || "").trim();
+          var customLogo = pendingCustomLogoDataUrl || logoUrl;
+
+          if (editingSiteId) {
+            var existing = state.research.sites.find(function (s) { return s.id === editingSiteId; });
+            if (existing) {
+              existing.name = name; existing.url = url; existing.category = category;
+              existing.customLogo = customLogo; existing.logoCacheBust = Date.now();
+            }
+          } else {
+            state.research.sites.push({
+              id: "site-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+              name: name, url: url, category: category, customLogo: customLogo, logoCacheBust: Date.now()
+            });
+          }
+          saveState();
+          renderResearch();
+          closeModal("res-site-modal");
+        });
+
+        // Plan events
+        var planMotBtn = document.getElementById("plan-mot-btn");
+        if (planMotBtn) planMotBtn.addEventListener("click", function () {
+          renderMotivationModalList();
+          var inp = document.getElementById("plan-mot-new-input");
+          if (inp) inp.value = "";
+          openModal("plan-mot-modal");
+        });
+
+        var planMotClose = document.getElementById("plan-mot-close");
+        if (planMotClose) planMotClose.addEventListener("click", function () { closeModal("plan-mot-modal"); });
+
+        var planMotAdd = document.getElementById("plan-mot-add-btn");
+        if (planMotAdd) planMotAdd.addEventListener("click", function () {
+          var inp = document.getElementById("plan-mot-new-input");
+          var v = inp ? String(inp.value || "").trim() : "";
+          if (!v) return;
+          var next = collectMotivationFromModal();
+          next.push(v);
+          state.plan.motivation = next;
+          saveState();
+          if (inp) inp.value = "";
+          renderMotivationModalList();
+          renderMotivationBar();
+        });
+
+        var planMotList = document.getElementById("plan-mot-list");
+        if (planMotList) planMotList.addEventListener("click", function (e) {
+          var del = e.target.closest("[data-mot-del]");
+          if (!del) return;
+          var idx = parseInt(del.getAttribute("data-mot-del"), 10);
+          var next = collectMotivationFromModal();
+          if (!isNaN(idx) && next[idx] !== undefined) {
+            next.splice(idx, 1);
+            state.plan.motivation = next;
+            if (motIndex >= state.plan.motivation.length) motIndex = 0;
+            saveState();
+            renderMotivationModalList();
+            renderMotivationBar();
+          }
+        });
+
+        var planMotSave = document.getElementById("plan-mot-save-btn");
+        if (planMotSave) planMotSave.addEventListener("click", function () {
+          state.plan.motivation = collectMotivationFromModal();
+          if (motIndex >= state.plan.motivation.length) motIndex = 0;
+          saveState();
+          closeModal("plan-mot-modal");
+        });
+
+        var planSectionsBox = document.getElementById("plan-sections");
+        if (planSectionsBox) {
+          planSectionsBox.addEventListener("click", function (e) {
+            var addBtn = e.target.closest("[data-plan-add]");
+            if (addBtn) { openPlanItemModal(addBtn.getAttribute("data-plan-add"), null); return; }
+            var editBtn = e.target.closest("[data-plan-edit]");
+            if (editBtn) {
+              var parts = String(editBtn.getAttribute("data-plan-edit") || "").split(":");
+              if (parts.length === 2) openPlanItemModal(parts[0], parts[1]);
+              return;
+            }
+            var delBtn = e.target.closest("[data-plan-del]");
+            if (delBtn) {
+              var dParts = String(delBtn.getAttribute("data-plan-del") || "").split(":");
+              if (dParts.length === 2 && state.plan.sections[dParts[0]]) {
+                state.plan.sections[dParts[0]] = state.plan.sections[dParts[0]].filter(function (x) { return x.id !== dParts[1]; });
+                saveState();
+                renderPlan();
+              }
+            }
+          });
+
+          planSectionsBox.addEventListener("change", function (e) {
+            var cb = e.target.closest("input[type='checkbox'][data-plan-toggle]");
+            if (!cb) return;
+            var parts = String(cb.getAttribute("data-plan-toggle") || "").split(":");
+            if (parts.length === 2 && state.plan.sections[parts[0]]) {
+              var item = state.plan.sections[parts[0]].find(function (x) { return x.id === parts[1]; });
+              if (item) { item.done = Boolean(cb.checked); saveState(); renderPlan(); }
+            }
+          });
+        }
+
+        var planItemClose = document.getElementById("plan-item-close");
+        if (planItemClose) planItemClose.addEventListener("click", function () { closeModal("plan-item-modal"); });
+
+        var planItemSave = document.getElementById("plan-item-save");
+        if (planItemSave) planItemSave.addEventListener("click", function () {
+          if (!activePlanSection) return;
+          var inp = document.getElementById("plan-item-input");
+          var text = inp ? String(inp.value || "").trim() : "";
+          if (!text) return;
+          if (!state.plan.sections[activePlanSection]) state.plan.sections[activePlanSection] = [];
+          if (editingPlanItemId) {
+            var existing = state.plan.sections[activePlanSection].find(function (x) { return x.id === editingPlanItemId; });
+            if (existing) existing.text = text;
+          } else {
+            state.plan.sections[activePlanSection].push({
+              id: "pl-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+              text: text, done: false
+            });
+          }
+          saveState();
+          renderPlan();
+          closeModal("plan-item-modal");
+        });
+
+        // Compound events
+        ["cmp-start", "cmp-rate", "cmp-steps"].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.addEventListener("input", function () {
+            state.compound.start = (document.getElementById("cmp-start") || {}).value || "";
+            state.compound.rate = (document.getElementById("cmp-rate") || {}).value || "";
+            state.compound.steps = (document.getElementById("cmp-steps") || {}).value || "";
+            saveState();
+          });
+        });
+        var cmpCalc = document.getElementById("cmp-calc");
+        if (cmpCalc) cmpCalc.addEventListener("click", function () {
+          state.compound.start = (document.getElementById("cmp-start") || {}).value || "";
+          state.compound.rate = (document.getElementById("cmp-rate") || {}).value || "";
+          state.compound.steps = (document.getElementById("cmp-steps") || {}).value || "";
+          saveState();
+          compoundCalculated = true;
+          renderCompound();
+        });
+        var cmpClear = document.getElementById("cmp-clear");
+        if (cmpClear) cmpClear.addEventListener("click", function () {
+          state.compound = { start: "", rate: "", steps: "" };
+          compoundCalculated = false;
+          saveState();
+          renderCompound();
+        });
+
+        // Alarm events
+        var openBuilder = document.getElementById("alarm-open-builder");
+        if (openBuilder) openBuilder.addEventListener("click", function () {
+          var listView = document.getElementById("alarm-list-view");
+          var builderView = document.getElementById("alarm-builder-view");
+          if (listView) listView.style.display = "none";
+          if (builderView) builderView.style.display = "block";
+          renderDaySelector("alarm-days", alarmDays);
+          renderAlarmPreview();
+        });
+
+        var alarmBack = document.getElementById("alarm-back");
+        if (alarmBack) alarmBack.addEventListener("click", function () {
+          var builderView = document.getElementById("alarm-builder-view");
+          var listView = document.getElementById("alarm-list-view");
+          if (builderView) builderView.style.display = "none";
+          if (listView) listView.style.display = "block";
+        });
+
+        document.querySelectorAll("[data-alarm-type]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            alarmTypeMode = btn.getAttribute("data-alarm-type");
+            document.querySelectorAll("[data-alarm-type]").forEach(function (b) { b.classList.toggle("active", b === btn); });
+            var isDate = alarmTypeMode === "date";
+            var dateWrap = document.getElementById("alarm-date-wrap");
+            var weekCard = document.getElementById("alarm-week-card");
+            if (dateWrap) dateWrap.style.display = isDate ? "block" : "none";
+            if (weekCard) weekCard.style.display = isDate ? "none" : "block";
+          });
+        });
+
+        document.querySelectorAll("[data-alarm-ring]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            alarmRingMode = btn.getAttribute("data-alarm-ring");
+            document.querySelectorAll("[data-alarm-ring]").forEach(function (b) { b.classList.toggle("active", b === btn); });
+            renderAlarmPreview();
+          });
+        });
+
+        document.querySelectorAll("[data-alarm-vib]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            alarmVibMode = btn.getAttribute("data-alarm-vib");
+            document.querySelectorAll("[data-alarm-vib]").forEach(function (b) { b.classList.toggle("active", b === btn); });
+          });
+        });
+
+        var alarmDaysBox = document.getElementById("alarm-days");
+        if (alarmDaysBox) alarmDaysBox.addEventListener("click", function (e) {
+          var pill = e.target.closest("[data-day]");
+          if (!pill) return;
+          var d = parseInt(pill.getAttribute("data-day"), 10);
+          var pos = alarmDays.indexOf(d);
+          if (pos === -1) alarmDays.push(d);
+          else if (alarmDays.length > 1) alarmDays.splice(pos, 1);
+          renderDaySelector("alarm-days", alarmDays);
+        });
+
+        ["alarm-start", "alarm-end", "alarm-int-h", "alarm-int-m"].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.addEventListener("input", renderAlarmPreview);
+        });
+
+        var alarmSave = document.getElementById("alarm-save");
+        if (alarmSave) alarmSave.addEventListener("click", function () {
+          state.alarms.push({
+            id: "al-" + Date.now(),
+            name: ((document.getElementById("alarm-name") || {}).value || "").trim() || "🙂",
+            type: alarmTypeMode,
+            date: ((document.getElementById("alarm-date") || {}).value || ""),
+            ringMode: alarmRingMode,
+            vibMode: alarmVibMode,
+            vibSec: Math.max(1, parseInt(((document.getElementById("alarm-vib-sec") || {}).value || "2"), 10) || 2),
+            days: alarmDays.slice(),
+            start: ((document.getElementById("alarm-start") || {}).value || "00:00"),
+            end: ((document.getElementById("alarm-end") || {}).value || "23:30"),
+            intH: Math.max(0, parseInt(((document.getElementById("alarm-int-h") || {}).value || "0"), 10) || 0),
+            intM: Math.max(0, parseInt(((document.getElementById("alarm-int-m") || {}).value || "30"), 10) || 0),
+            enabled: true
+          });
+          saveState();
+          renderAlarms();
+          var builderView = document.getElementById("alarm-builder-view");
+          var listView = document.getElementById("alarm-list-view");
+          if (builderView) builderView.style.display = "none";
+          if (listView) listView.style.display = "block";
+        });
+
+        var alarmListEl = document.getElementById("alarm-list");
+        if (alarmListEl) alarmListEl.addEventListener("click", function (e) {
+          var testBtn = e.target.closest("[data-alarm-test]");
+          if (testBtn) {
+            var testItem = state.alarms.find(function (a) { return a.id === testBtn.getAttribute("data-alarm-test"); });
+            if (testItem) triggerAlarmVibrationAlert(testItem, "TEST");
+            return;
+          }
+          var tog = e.target.closest("[data-alarm-toggle]");
+          if (tog) {
+            var item = state.alarms.find(function (a) { return a.id === tog.getAttribute("data-alarm-toggle"); });
+            if (item) { item.enabled = !item.enabled; saveState(); renderAlarms(); }
+            return;
+          }
+          var del = e.target.closest("[data-alarm-del]");
+          if (del) {
+            state.alarms = state.alarms.filter(function (a) { return a.id !== del.getAttribute("data-alarm-del"); });
+            saveState();
+            renderAlarms();
+          }
+        });
+
+        var alarmSnooze = document.getElementById("alarm-snooze-btn");
+        if (alarmSnooze) alarmSnooze.addEventListener("click", function () {
+          if (activeAlertAlarm) {
+            var snoozeTime = new Date(Date.now() + 5 * 60000);
+            var sHHMM = getCurrentHHMM(snoozeTime);
+            var sDate = getCurrentDateISO(snoozeTime);
+            state.alarms.push({
+              id: "al-snooze-" + Date.now(),
+              name: (activeAlertAlarm.name || "Alarm") + " (Snooze)",
+              type: "date",
+              date: sDate,
+              ringMode: "one",
+              vibMode: activeAlertAlarm.vibMode || "custom",
+              vibSec: activeAlertAlarm.vibSec || 2,
+              days: [],
+              start: sHHMM,
+              end: sHHMM,
+              intH: 0,
+              intM: 0,
+              enabled: true
+            });
+            saveState();
+            renderAlarms();
+          }
+          dismissAlarmAlert();
+        });
+
+        var alarmDismiss = document.getElementById("alarm-dismiss-btn");
+        if (alarmDismiss) alarmDismiss.addEventListener("click", dismissAlarmAlert);
+
+        // Block events
+        var openAddApp = document.getElementById("block-open-add-app");
+        if (openAddApp) openAddApp.addEventListener("click", function () {
+          var inp = document.getElementById("add-app-name");
+          if (inp) inp.value = "";
+          openModal("add-app-modal");
+        });
+        var closeAddApp = document.getElementById("add-app-close");
+        if (closeAddApp) closeAddApp.addEventListener("click", function () { closeModal("add-app-modal"); });
+        var saveAddApp = document.getElementById("add-app-save");
+        if (saveAddApp) saveAddApp.addEventListener("click", function () {
+          var inp = document.getElementById("add-app-name");
+          var name = inp ? inp.value.trim() : "";
+          if (!name) return;
+          state.block.apps.push({
+            id: "app-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5),
+            name: name, blocked: true, windows: []
+          });
+          saveState();
+          renderBlock();
+          closeModal("add-app-modal");
+        });
+
+        var blockAppsList = document.getElementById("block-apps-list");
+        if (blockAppsList) blockAppsList.addEventListener("click", function (e) {
+          var openBtn = e.target.closest("[data-app-open]");
+          if (openBtn) {
+            var targetApp = state.block.apps.find(function (a) { return a.id === openBtn.getAttribute("data-app-open"); });
+            if (targetApp) {
+              var activeWin = findActiveBlockWindow(targetApp);
+              if (activeWin) {
+                openBlackoutScreen(activeWin.message || "Blocked.");
+              }
+            }
+            return;
+          }
+          var winBtn = e.target.closest("[data-app-windows]");
+          if (winBtn) { openAppWindowsModal(winBtn.getAttribute("data-app-windows")); return; }
+          var tog = e.target.closest("[data-app-toggle]");
+          if (tog) {
+            var app = state.block.apps.find(function (a) { return a.id === tog.getAttribute("data-app-toggle"); });
+            if (app) { app.blocked = !app.blocked; saveState(); renderBlock(); }
+            return;
+          }
+          var del = e.target.closest("[data-app-del]");
+          if (del) {
+            state.block.apps = state.block.apps.filter(function (a) { return a.id !== del.getAttribute("data-app-del"); });
+            saveState();
+            renderBlock();
+          }
+        });
+
+        var blackoutEscape = document.getElementById("blackout-escape-btn");
+        if (blackoutEscape) {
+          blackoutEscape.addEventListener("mousedown", function () {
+            blackoutHoldTimerId = setTimeout(closeBlackoutScreen, 1200);
+          });
+          blackoutEscape.addEventListener("touchstart", function () {
+            blackoutHoldTimerId = setTimeout(closeBlackoutScreen, 1200);
+          }, { passive: true });
+          ["mouseup", "mouseleave", "touchend", "touchcancel"].forEach(function (evName) {
+            blackoutEscape.addEventListener(evName, function () {
+              if (blackoutHoldTimerId) { clearTimeout(blackoutHoldTimerId); blackoutHoldTimerId = null; }
+            });
+          });
+        }
+
+        var winClose = document.getElementById("app-windows-close");
+        if (winClose) winClose.addEventListener("click", function () { closeModal("app-windows-modal"); });
+
+        var winDaysBox = document.getElementById("win-days");
+        if (winDaysBox) winDaysBox.addEventListener("click", function (e) {
+          var pill = e.target.closest("[data-day]");
+          if (!pill) return;
+          var d = parseInt(pill.getAttribute("data-day"), 10);
+          var pos = winDays.indexOf(d);
+          if (pos === -1) winDays.push(d);
+          else if (winDays.length > 1) winDays.splice(pos, 1);
+          renderDaySelector("win-days", winDays);
+        });
+
+        var winAddBtn = document.getElementById("win-add-btn");
+        if (winAddBtn) winAddBtn.addEventListener("click", function () {
+          if (!activeBlockAppId) return;
+          var app = state.block.apps.find(function (a) { return a.id === activeBlockAppId; });
+          if (!app) return;
+          var msgVal = ((document.getElementById("win-message") || {}).value || "").trim();
+          app.windows.push({
+            id: "w-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5),
+            start: ((document.getElementById("win-start") || {}).value || "09:00"),
+            end: ((document.getElementById("win-end") || {}).value || "17:00"),
+            message: msgVal || "Blocked during scheduled trading hours.",
+            days: winDays.slice(),
+            enabled: true
+          });
+          saveState();
+          renderAppWindowsList(app);
+          renderBlock();
+        });
+
+        var winListBox = document.getElementById("app-windows-list");
+        if (winListBox) {
+          winListBox.addEventListener("input", function (e) {
+            if (!activeBlockAppId) return;
+            var msgInp = e.target.closest("input[data-win-msg]");
+            if (!msgInp) return;
+            var app = state.block.apps.find(function (a) { return a.id === activeBlockAppId; });
+            if (!app) return;
+            var w = app.windows.find(function (x) { return x.id === msgInp.getAttribute("data-win-msg"); });
+            if (w) { w.message = msgInp.value; saveState(); }
+          });
+
+          winListBox.addEventListener("click", function (e) {
+            if (!activeBlockAppId) return;
+            var app = state.block.apps.find(function (a) { return a.id === activeBlockAppId; });
+            if (!app) return;
+            var tog = e.target.closest("[data-win-toggle]");
+            if (tog) {
+              var w = app.windows.find(function (x) { return x.id === tog.getAttribute("data-win-toggle"); });
+              if (w) { w.enabled = !w.enabled; saveState(); renderAppWindowsList(app); renderBlock(); }
+              return;
+            }
+            var del = e.target.closest("[data-win-del]");
+            if (del) {
+              app.windows = app.windows.filter(function (x) { return x.id !== del.getAttribute("data-win-del"); });
+              saveState();
+              renderAppWindowsList(app);
+              renderBlock();
+            }
+          });
+        }
+      }
+
+      document.addEventListener("DOMContentLoaded", function () {
+        try { bindEvents(); } catch (e) {}
+        try { renderDaySelector("alarm-days", alarmDays); } catch (e) {}
+        try { setActiveTab(state.activeTab || "calendar"); } catch (e) {}
+        try { renderCalendar(); } catch (e) {}
+        try { startRulesTicker(); } catch (e) {}
+        try { renderLot(); } catch (e) {}
+        try { renderResearch(); } catch (e) {}
+        try { renderPlan(); } catch (e) {}
+        try { renderCompound(); } catch (e) {}
+        try { renderAlarms(); } catch (e) {}
+        try { renderAlarmPreview(); } catch (e) {}
+        try { startAlarmScheduler(); } catch (e) {}
+        try { renderBlock(); } catch (e) {}
+      });
+    })();
+  </script>
+</body>
+</html>
